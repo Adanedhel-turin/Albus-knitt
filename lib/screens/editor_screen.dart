@@ -53,6 +53,9 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _strokeSnapshotSaved = false;
   Set<(int, int)> _selectedCells = {};
 
+  bool _isToolsExpanded = false;
+  bool _isZoomExpanded = false;
+
   static const List<String> _presetSymbols = [
     '●',
     '×',
@@ -87,6 +90,12 @@ class _EditorScreenState extends State<EditorScreen> {
     Color(0xFFFFFFFF),
   ];
 
+  // Tmavsi kontrastni povrch a okraje pro ostruvky na zkousku
+  static const Color _islandSurface = Color(0xFFE5E7EB);
+  static const Color _islandActiveAccent = Color(0xFF1F2937);
+  static const Color _islandActiveText = Colors.white;
+  static const Color _islandBorder = Color(0xFF6B7280);
+
   @override
   void initState() {
     super.initState();
@@ -105,6 +114,53 @@ class _EditorScreenState extends State<EditorScreen> {
             PaletteItem(id: '5', name: 'Vínová', color: Color(0xFF9F1239), symbol: '+'),
           ],
         );
+  }
+
+  IconData _iconForTool(GridTool tool) {
+    switch (tool) {
+      case GridTool.view:
+        return Icons.pan_tool;
+      case GridTool.draw:
+        return Icons.brush;
+      case GridTool.erase:
+        return Icons.auto_fix_normal;
+      case GridTool.picker:
+        return Icons.colorize;
+      case GridTool.wand:
+        return Icons.auto_awesome;
+      case GridTool.fill:
+        return Icons.format_color_fill;
+      case GridTool.bookmark:
+        return Icons.bookmark;
+    }
+  }
+
+  String _labelForTool(GridTool tool) {
+    switch (tool) {
+      case GridTool.view:
+        return 'Posun';
+      case GridTool.draw:
+        return 'Tužka';
+      case GridTool.erase:
+        return 'Guma';
+      case GridTool.picker:
+        return 'Kapátko';
+      case GridTool.wand:
+        return 'Hůlka';
+      case GridTool.fill:
+        return 'Kbelík';
+      case GridTool.bookmark:
+        return 'Záložka';
+    }
+  }
+
+  void _collapseFloatingMenus() {
+    if (_isToolsExpanded || _isZoomExpanded) {
+      setState(() {
+        _isToolsExpanded = false;
+        _isZoomExpanded = false;
+      });
+    }
   }
 
   PatternProject _cloneProject(PatternProject source) {
@@ -367,13 +423,21 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   void _onSetBookmark(int row, int col) {
+    final isSameSpot = _project.showBookmark &&
+        _project.activeRow == row &&
+        _project.activeCol == col;
+
     _recordUndoState();
     setState(() {
-      _project = _project.copyWith(
-        activeRow: row,
-        activeCol: col,
-        showBookmark: true,
-      );
+      if (isSameSpot) {
+        _project = _project.copyWith(showBookmark: false);
+      } else {
+        _project = _project.copyWith(
+          activeRow: row,
+          activeCol: col,
+          showBookmark: true,
+        );
+      }
     });
   }
 
@@ -926,7 +990,7 @@ class _EditorScreenState extends State<EditorScreen> {
                           height: 68,
                           decoration: BoxDecoration(
                             color: selectedColor,
-                            borderRadius: BorderRadius.circular(14),
+                            shape: BoxShape.circle,
                             border: Border.all(color: Colors.black38, width: 1.5),
                           ),
                           alignment: Alignment.center,
@@ -1203,7 +1267,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                   height: 44,
                                   decoration: BoxDecoration(
                                     color: item.color,
-                                    borderRadius: BorderRadius.circular(10),
+                                    shape: BoxShape.circle,
                                     border: Border.all(
                                       color: _selectedColorIndex == index
                                           ? Colors.black
@@ -1294,6 +1358,526 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  Widget _buildTopLeftMiniIsland(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          elevation: 6,
+          shadowColor: Colors.black54,
+          clipBehavior: Clip.antiAlias,
+          color: _islandSurface,
+          shape: const StadiumBorder(
+            side: BorderSide(color: _islandBorder, width: 1.0),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Zpět (Undo)',
+                  icon: const Icon(Icons.undo, size: 18, color: Colors.black87),
+                  onPressed: _canUndo ? _undo : null,
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Znovu (Redo)',
+                  icon: const Icon(Icons.redo, size: 18, color: Colors.black87),
+                  onPressed: _canRedo ? _redo : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Material(
+          elevation: 6,
+          shadowColor: Colors.black54,
+          clipBehavior: Clip.antiAlias,
+          color: _islandSurface,
+          shape: const StadiumBorder(
+            side: BorderSide(color: _islandBorder, width: 1.0),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Text(
+              'Ř${_project.activeRow + 1}·S${_project.activeCol + 1} · ${_project.width}×${_project.height}',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFloatingToolsStack(BuildContext context) {
+    const tools = [
+      GridTool.view,
+      GridTool.draw,
+      GridTool.erase,
+      GridTool.picker,
+      GridTool.wand,
+      GridTool.fill,
+    ];
+
+    final isBookmarkActive = _activeTool == GridTool.bookmark;
+    final currentMainTool = isBookmarkActive ? GridTool.view : _activeTool;
+    final maxExpandedWidth =
+        math.max(140.0, MediaQuery.of(context).size.width - 96);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (_selectedCells.isNotEmpty) ...[
+          Material(
+            elevation: 6,
+            shadowColor: Colors.black54,
+            clipBehavior: Clip.antiAlias,
+            color: _islandSurface,
+            shape: const StadiumBorder(
+              side: BorderSide(color: _islandBorder, width: 1.0),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Výběr (${_selectedCells.length})',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Colors.black87,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(width: 4),
+                  InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: _eraseSelectedCells,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.delete_sweep, size: 15, color: Colors.black87),
+                          SizedBox(width: 3),
+                          Text(
+                            'Smazat',
+                            style: TextStyle(fontSize: 11, color: Colors.black87),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: _clearSelection,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.deselect, size: 15, color: Colors.black87),
+                          SizedBox(width: 3),
+                          Text(
+                            'Zrušit',
+                            style: TextStyle(fontSize: 11, color: Colors.black87),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Material(
+              elevation: 6,
+              shadowColor: Colors.black54,
+              clipBehavior: Clip.antiAlias,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: isBookmarkActive ? _islandActiveAccent : _islandBorder,
+                  width: 1.1,
+                ),
+              ),
+              color: isBookmarkActive ? _islandActiveAccent : _islandSurface,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  setState(() {
+                    _activeTool =
+                        isBookmarkActive ? GridTool.view : GridTool.bookmark;
+                    _isToolsExpanded = false;
+                    _isZoomExpanded = false;
+                  });
+                },
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(
+                    Icons.bookmark,
+                    size: 19,
+                    color:
+                        isBookmarkActive ? _islandActiveText : Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Material(
+              elevation: 6,
+              shadowColor: Colors.black54,
+              clipBehavior: Clip.antiAlias,
+              color: _islandSurface,
+              shape: const StadiumBorder(
+                side: BorderSide(color: _islandBorder, width: 1.0),
+              ),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: _isToolsExpanded
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxExpandedWidth),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final t in tools) ...[
+                                  ChoiceChip(
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: const StadiumBorder(),
+                                    backgroundColor: Colors.white70,
+                                    selectedColor: _islandActiveAccent,
+                                    labelStyle: TextStyle(
+                                      fontSize: 12,
+                                      color: _activeTool == t
+                                          ? _islandActiveText
+                                          : Colors.black87,
+                                    ),
+                                    iconTheme: IconThemeData(
+                                      size: 15,
+                                      color: _activeTool == t
+                                          ? _islandActiveText
+                                          : Colors.black87,
+                                    ),
+                                    label: Text(_labelForTool(t)),
+                                    avatar: Icon(_iconForTool(t), size: 15),
+                                    selected: _activeTool == t,
+                                    onSelected: (_) {
+                                      setState(() {
+                                        _activeTool = t;
+                                        _isToolsExpanded = false;
+                                      });
+                                    },
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () {
+                          setState(() {
+                            _isToolsExpanded = true;
+                            _isZoomExpanded = false;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: ShapeDecoration(
+                            shape: const StadiumBorder(),
+                            color: !isBookmarkActive
+                                ? _islandActiveAccent
+                                : _islandSurface,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _iconForTool(currentMainTool),
+                                size: 18,
+                                color: !isBookmarkActive
+                                    ? _islandActiveText
+                                    : Colors.black87,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _labelForTool(currentMainTool),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: !isBookmarkActive
+                                      ? _islandActiveText
+                                      : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.chevron_left,
+                                size: 17,
+                                color: !isBookmarkActive
+                                    ? _islandActiveText
+                                    : Colors.black87,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFloatingZoomControl(BuildContext context) {
+    return Material(
+      elevation: 6,
+      shadowColor: Colors.black54,
+      clipBehavior: Clip.antiAlias,
+      color: _islandSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: _islandBorder, width: 1.0),
+      ),
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        child: _isZoomExpanded
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Přiblížit',
+                      icon: const Icon(
+                        Icons.zoom_in,
+                        size: 19,
+                        color: Colors.black87,
+                      ),
+                      onPressed: () => _gridController.zoomBy(1.25),
+                    ),
+                    Text(
+                      '${_zoomPercent.round()} %',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.black87,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Oddálit',
+                      icon: const Icon(
+                        Icons.zoom_out,
+                        size: 19,
+                        color: Colors.black87,
+                      ),
+                      onPressed: () => _gridController.zoomBy(0.8),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Resetovat zoom (100 %)',
+                      icon: const Icon(
+                        Icons.center_focus_strong,
+                        size: 19,
+                        color: Colors.black87,
+                      ),
+                      onPressed: () => _gridController.resetZoom(),
+                    ),
+                  ],
+                ),
+              )
+            : InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () {
+                  setState(() {
+                    _isZoomExpanded = true;
+                    _isToolsExpanded = false;
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.search, size: 17, color: Colors.black87),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_zoomPercent.round()} %',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildFloatingColorIsland(BuildContext context, bool isColorToolActive) {
+    return Material(
+      elevation: 6,
+      shadowColor: Colors.black54,
+      clipBehavior: Clip.antiAlias,
+      color: _islandSurface,
+      shape: const StadiumBorder(
+        side: BorderSide(color: _islandBorder, width: 1.0),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: SizedBox(
+          height: 54,
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            scrollDirection: Axis.horizontal,
+            itemCount: _project.palette.length + 1,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              if (index == _project.palette.length) {
+                return Tooltip(
+                  message: 'Přidat barvu a symbol',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      _collapseFloatingMenus();
+                      _openPaletteItemDialog();
+                    },
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white70,
+                        border: Border.all(color: Colors.black45, width: 1.2),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.add, size: 20, color: Colors.black87),
+                    ),
+                  ),
+                );
+              }
+
+              final item = _project.palette[index];
+              final isSelected =
+                  isColorToolActive && _selectedColorIndex == index;
+              final isDark =
+                  ThemeData.estimateBrightnessForColor(item.color) ==
+                      Brightness.dark;
+
+              return Tooltip(
+                message: '${item.name} (dlouhý stisk: upravit)',
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedColorIndex = index;
+                      _isToolsExpanded = false;
+                      _isZoomExpanded = false;
+                      if (_activeTool != GridTool.fill) {
+                        _activeTool = GridTool.draw;
+                      }
+                    });
+                  },
+                  onLongPress: () {
+                    _collapseFloatingMenus();
+                    _openPaletteItemDialog(editIndex: index);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: item.color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected ? Colors.black : Colors.black38,
+                        width: isSelected ? 3 : 1.1,
+                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                blurRadius: 5,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      item.symbol,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isColorToolActive =
@@ -1308,6 +1892,13 @@ class _EditorScreenState extends State<EditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          backgroundColor: const Color(0xFFD1D5DB),
+          foregroundColor: Colors.black87,
+          elevation: 3,
+          shadowColor: Colors.black45,
+          shape: const Border(
+            bottom: BorderSide(color: _islandBorder, width: 1.0),
+          ),
           title: Text(
             _project.title,
             overflow: TextOverflow.ellipsis,
@@ -1378,136 +1969,14 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
           ],
         ),
-        body: Column(
+        body: Stack(
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Posun'),
-                    avatar: const Icon(Icons.pan_tool, size: 17),
-                    selected: _activeTool == GridTool.view,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.view),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Tužka'),
-                    avatar: const Icon(Icons.brush, size: 17),
-                    selected: _activeTool == GridTool.draw,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.draw),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text(
-                      _selectedCells.isEmpty
-                          ? 'Guma'
-                          : 'Guma (${_selectedCells.length})',
-                    ),
-                    avatar: const Icon(Icons.auto_fix_normal, size: 17),
-                    selected: _activeTool == GridTool.erase,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.erase),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Kapátko'),
-                    avatar: const Icon(Icons.colorize, size: 17),
-                    selected: _activeTool == GridTool.picker,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.picker),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Hůlka'),
-                    avatar: const Icon(Icons.auto_awesome, size: 17),
-                    selected: _activeTool == GridTool.wand,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.wand),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text(
-                      _selectedCells.isEmpty
-                          ? 'Kbelík'
-                          : 'Kbelík (${_selectedCells.length})',
-                    ),
-                    avatar: const Icon(Icons.format_color_fill, size: 17),
-                    selected: _activeTool == GridTool.fill,
-                    onSelected: (_) => setState(() => _activeTool = GridTool.fill),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Záložka'),
-                    avatar: const Icon(Icons.bookmark, size: 17),
-                    selected: _activeTool == GridTool.bookmark,
-                    onSelected: (_) =>
-                        setState(() => _activeTool = GridTool.bookmark),
-                  ),
-                  if (_selectedCells.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    ActionChip(
-                      label: const Text('Smazat výběr'),
-                      avatar: const Icon(Icons.delete_sweep, size: 17),
-                      onPressed: _eraseSelectedCells,
-                    ),
-                    const SizedBox(width: 6),
-                    ActionChip(
-                      label: const Text('Zrušit výběr'),
-                      avatar: const Icon(Icons.deselect, size: 17),
-                      onPressed: _clearSelection,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(left: 10, right: 10, bottom: 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Zpět (Undo)',
-                    icon: const Icon(Icons.undo, size: 20),
-                    onPressed: _canUndo ? _undo : null,
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Znovu (Redo)',
-                    icon: const Icon(Icons.redo, size: 20),
-                    onPressed: _canRedo ? _redo : null,
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Oddálit',
-                    icon: const Icon(Icons.zoom_out, size: 20),
-                    onPressed: () => _gridController.zoomBy(0.8),
-                  ),
-                  Text('${_zoomPercent.round()} %'),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Přiblížit',
-                    icon: const Icon(Icons.zoom_in, size: 20),
-                    onPressed: () => _gridController.zoomBy(1.25),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Resetovat přiblížení (100 %)',
-                    icon: const Icon(Icons.center_focus_strong, size: 20),
-                    onPressed: () => _gridController.resetZoom(),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Ř${_project.activeRow + 1} · S${_project.activeCol + 1} · ${_project.width}×${_project.height}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
+            Positioned.fill(
               child: Listener(
-                onPointerDown: (_) => _strokeSnapshotSaved = false,
+                onPointerDown: (_) {
+                  _strokeSnapshotSaved = false;
+                  _collapseFloatingMenus();
+                },
                 onPointerUp: (_) => _strokeSnapshotSaved = false,
                 onPointerCancel: (_) => _strokeSnapshotSaved = false,
                 child: PatternGridCanvas(
@@ -1530,78 +1999,32 @@ class _EditorScreenState extends State<EditorScreen> {
                 ),
               ),
             ),
-            const Divider(height: 1),
-            SizedBox(
-              height: 76,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                scrollDirection: Axis.horizontal,
-                itemCount: _project.palette.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  if (index == _project.palette.length) {
-                    return Tooltip(
-                      message: 'Přidat barvu a symbol',
-                      child: InkWell(
-                        onTap: () => _openPaletteItemDialog(),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.black38, width: 1.5),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(Icons.add),
-                        ),
-                      ),
-                    );
-                  }
-
-                  final item = _project.palette[index];
-                  final isSelected =
-                      isColorToolActive && _selectedColorIndex == index;
-                  final isDark =
-                      ThemeData.estimateBrightnessForColor(item.color) ==
-                          Brightness.dark;
-
-                  return Tooltip(
-                    message: '${item.name} (dlouhý stisk: upravit)',
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedColorIndex = index;
-                          if (_activeTool != GridTool.fill) {
-                            _activeTool = GridTool.draw;
-                          }
-                        });
-                      },
-                      onLongPress: () => _openPaletteItemDialog(editIndex: index),
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: item.color,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected ? Colors.black : Colors.black26,
-                            width: isSelected ? 3 : 1,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          item.symbol,
-                          style: TextStyle(
-                            color: isDark ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
+            Positioned(
+              top: 10,
+              left: 10,
+              child: _buildTopLeftMiniIsland(context),
+            ),
+            Positioned(
+              top: 10,
+              right: 28,
+              child: _buildFloatingZoomControl(context),
+            ),
+            Positioned(
+              right: 28,
+              bottom: 92,
+              child: _buildFloatingToolsStack(context),
+            ),
+            Positioned(
+              left: 12,
+              right: 28,
+              bottom: 28,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width - 44,
+                  ),
+                  child: _buildFloatingColorIsland(context, isColorToolActive),
+                ),
               ),
             ),
           ],
