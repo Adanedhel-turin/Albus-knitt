@@ -13,6 +13,8 @@ class PatternProject {
   final int activeRow;
   final int activeCol;
   final bool showBookmark;
+  final List<int> completedRows;
+  final List<int> completedCols;
   final DateTime updatedAt;
 
   PatternProject({
@@ -27,6 +29,8 @@ class PatternProject {
     this.activeRow = 0,
     this.activeCol = 0,
     this.showBookmark = true,
+    this.completedRows = const [],
+    this.completedCols = const [],
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
@@ -63,6 +67,8 @@ class PatternProject {
     int? activeRow,
     int? activeCol,
     bool? showBookmark,
+    List<int>? completedRows,
+    List<int>? completedCols,
     DateTime? updatedAt,
   }) {
     return PatternProject(
@@ -77,6 +83,8 @@ class PatternProject {
       activeRow: activeRow ?? this.activeRow,
       activeCol: activeCol ?? this.activeCol,
       showBookmark: showBookmark ?? this.showBookmark,
+      completedRows: completedRows ?? this.completedRows,
+      completedCols: completedCols ?? this.completedCols,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -94,6 +102,8 @@ class PatternProject {
       'activeRow': activeRow,
       'activeCol': activeCol,
       'showBookmark': showBookmark,
+      'completedRows': completedRows,
+      'completedCols': completedCols,
       'updatedAt': updatedAt.toIso8601String(),
     };
   }
@@ -121,6 +131,14 @@ class PatternProject {
         )
         .toList();
 
+    final parsedCompletedRows = (json['completedRows'] as List<dynamic>? ?? const [])
+        .map<int>((e) => (e as num).toInt())
+        .toList();
+
+    final parsedCompletedCols = (json['completedCols'] as List<dynamic>? ?? const [])
+        .map<int>((e) => (e as num).toInt())
+        .toList();
+
     return PatternProject(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? 'Bez názvu',
@@ -133,6 +151,8 @@ class PatternProject {
       activeRow: (json['activeRow'] as num?)?.toInt() ?? 0,
       activeCol: (json['activeCol'] as num?)?.toInt() ?? 0,
       showBookmark: json['showBookmark'] as bool? ?? true,
+      completedRows: parsedCompletedRows,
+      completedCols: parsedCompletedCols,
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'] as String) ?? DateTime.now()
           : DateTime.now(),
