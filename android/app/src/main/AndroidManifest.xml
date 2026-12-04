@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="albus_knitt"
+        android:label="Albus Knitt"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -13,6 +13,12 @@ class ProjectsScreen extends StatefulWidget {
 }
 
 class _ProjectsScreenState extends State<ProjectsScreen> {
+  static const Color _topBarSurface = Color(0xFFD9DDE3);
+  static const Color _cardSurface = Color(0xFFE5E7EB);
+  static const Color _activeAccent = Color(0xFF1F2937);
+  static const Color _activeText = Colors.white;
+  static const Color _borderColor = Color(0xFF6B7280);
+
   final ProjectStorageService _storage = ProjectStorageService();
   List<PatternProject> _projects = [];
   bool _loading = true;
@@ -93,7 +99,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<GridType>(
                       initialValue: selectedType,
-                      decoration: const InputDecoration(labelText: 'Technika / tvar'),
+                      decoration: const InputDecoration(labelText: 'Technika mřížky'),
                       items: const [
                         DropdownMenuItem(
                           value: GridType.square,
@@ -121,7 +127,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           child: TextField(
                             controller: widthController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Šířka (ok/stehů)'),
+                            decoration: const InputDecoration(labelText: 'Šířka (sloupce)'),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -129,7 +135,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           child: TextField(
                             controller: heightController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Výška (řad)'),
+                            decoration: const InputDecoration(labelText: 'Výška (řádky)'),
                           ),
                         ),
                       ],
@@ -143,9 +149,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   child: const Text('Zrušit'),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _activeAccent,
+                    foregroundColor: _activeText,
+                  ),
                   onPressed: () {
-                    final w = (int.tryParse(widthController.text) ?? 30).clamp(5, 200);
-                    final h = (int.tryParse(heightController.text) ?? 30).clamp(5, 200);
+                    final w =
+                        (int.tryParse(widthController.text) ?? 30).clamp(5, 200);
+                    final h =
+                        (int.tryParse(heightController.text) ?? 30).clamp(5, 200);
                     final name = titleController.text.trim().isEmpty
                         ? 'Nový vzor'
                         : titleController.text.trim();
@@ -156,7 +168,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       gridType: selectedType,
                       width: w,
                       height: h,
-                      cellAspectRatio: selectedType == GridType.knitting ? 1.35 : 1.0,
+                      cellAspectRatio:
+                          selectedType == GridType.knitting ? 1.35 : 1.0,
                       palette: _defaultPalette,
                     );
                     Navigator.of(ctx).pop(proj);
@@ -186,28 +199,73 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: _topBarSurface,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: Colors.black87,
+        elevation: 6,
+        shadowColor: Colors.black54,
+        shape: const Border(
+          bottom: BorderSide(color: _borderColor, width: 1.0),
+        ),
         title: const Text('Moje vzory'),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: _activeAccent,
+        foregroundColor: _activeText,
+        elevation: 6,
+        shape: const StadiumBorder(
+          side: BorderSide(color: _borderColor, width: 1.0),
+        ),
         onPressed: _createNewProjectDialog,
         icon: const Icon(Icons.add),
         label: const Text('Nový vzor'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(color: _activeAccent),
+            )
           : _projects.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Zatím tu nejsou žádné uložené vzory.'),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _createNewProjectDialog,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Vytvořit první vzor'),
-                      ),
-                    ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 20,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _cardSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _borderColor, width: 1.0),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Zatím tu nejsou žádné uložené vzory.',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _activeAccent,
+                            foregroundColor: _activeText,
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: _createNewProjectDialog,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Vytvořit první vzor'),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : GridView.builder(
@@ -222,47 +280,82 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   itemBuilder: (context, index) {
                     final proj = _projects[index];
                     return Card(
+                      color: _cardSurface,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 4,
+                      shadowColor: Colors.black38,
                       clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: _borderColor, width: 1.0),
+                      ),
                       child: InkWell(
                         onTap: () => _openEditor(proj),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: _ProjectThumbnail(project: proj),
+                              child: RepaintBoundary(
+                                child: _ProjectThumbnail(project: proj),
+                              ),
                             ),
-                            Padding(
+                            Container(
+                              decoration: const BoxDecoration(
+                                color: _cardSurface,
+                                border: Border(
+                                  top: BorderSide(
+                                    color: _borderColor,
+                                    width: 1.0,
+                                  ),
+                                ),
+                              ),
                               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           proj.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontWeight: FontWeight.w600),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.black87,
+                                          ),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           '${_gridTypeLabel(proj.gridType)} • ${proj.width}×${proj.height}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context).textTheme.bodySmall,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.black54,
+                                          ),
                                         ),
                                         Text(
-                                          'Záložka: ř. ${proj.activeRow + 1}, sl. ${proj.activeCol + 1}',
-                                          style: Theme.of(context).textTheme.bodySmall,
+                                          proj.showBookmark
+                                              ? 'Záložka: Ř${proj.activeRow + 1}·S${proj.activeCol + 1}'
+                                              : 'Záložka: vypnuta',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.black54,
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   IconButton(
                                     tooltip: 'Smazat vzor',
-                                    icon: const Icon(Icons.delete_outline, size: 20),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                      color: Colors.black87,
+                                    ),
                                     onPressed: () => _deleteProject(proj),
                                   ),
                                 ],
@@ -286,7 +379,7 @@ class _ProjectThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.grey.shade100,
+      color: const Color(0xFFF3F4F6),
       padding: const EdgeInsets.all(8),
       child: Center(
         child: AspectRatio(
@@ -337,7 +430,7 @@ class _ThumbnailPainter extends CustomPainter {
     canvas.drawRect(
       Offset.zero & size,
       Paint()
-        ..color = Colors.black26
+        ..color = const Color(0xFF6B7280)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );

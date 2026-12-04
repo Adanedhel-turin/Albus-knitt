@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "cz.vzorovna.albus_knitt"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

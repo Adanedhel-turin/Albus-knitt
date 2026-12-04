@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import '../models/grid_type.dart';
 import '../models/palette_item.dart';
@@ -43,6 +44,8 @@ class _EditorScreenState extends State<EditorScreen> {
 
   late PatternProject _project;
   final PatternGridController _gridController = PatternGridController();
+  final ScrollController _toolsScrollController = ScrollController();
+  final ScrollController _paletteScrollController = ScrollController();
   final List<PatternProject> _undoStack = [];
   final List<PatternProject> _redoStack = [];
 
@@ -90,7 +93,7 @@ class _EditorScreenState extends State<EditorScreen> {
     Color(0xFFFFFFFF),
   ];
 
-  // Tmavsi kontrastni povrch a okraje pro ostruvky na zkousku
+  static const Color _topBarSurface = Color(0xFFD9DDE3);
   static const Color _islandSurface = Color(0xFFE5E7EB);
   static const Color _islandActiveAccent = Color(0xFF1F2937);
   static const Color _islandActiveText = Colors.white;
@@ -114,6 +117,13 @@ class _EditorScreenState extends State<EditorScreen> {
             PaletteItem(id: '5', name: 'Vínová', color: Color(0xFF9F1239), symbol: '+'),
           ],
         );
+  }
+
+  @override
+  void dispose() {
+    _toolsScrollController.dispose();
+    _paletteScrollController.dispose();
+    super.dispose();
   }
 
   IconData _iconForTool(GridTool tool) {
@@ -1554,113 +1564,119 @@ class _EditorScreenState extends State<EditorScreen> {
               shape: const StadiumBorder(
                 side: BorderSide(color: _islandBorder, width: 1.0),
               ),
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                child: _isToolsExpanded
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: maxExpandedWidth),
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (final t in tools) ...[
-                                  ChoiceChip(
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    shape: const StadiumBorder(),
-                                    backgroundColor: Colors.white70,
-                                    selectedColor: _islandActiveAccent,
-                                    labelStyle: TextStyle(
-                                      fontSize: 12,
-                                      color: _activeTool == t
-                                          ? _islandActiveText
-                                          : Colors.black87,
-                                    ),
-                                    iconTheme: IconThemeData(
-                                      size: 15,
-                                      color: _activeTool == t
-                                          ? _islandActiveText
-                                          : Colors.black87,
-                                    ),
-                                    label: Text(_labelForTool(t)),
-                                    avatar: Icon(_iconForTool(t), size: 15),
-                                    selected: _activeTool == t,
-                                    onSelected: (_) {
-                                      setState(() {
-                                        _activeTool = t;
-                                        _isToolsExpanded = false;
-                                      });
-                                    },
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : InkWell(
-                        customBorder: const StadiumBorder(),
-                        onTap: () {
-                          setState(() {
-                            _isToolsExpanded = true;
-                            _isZoomExpanded = false;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: ShapeDecoration(
-                            shape: const StadiumBorder(),
-                            color: !isBookmarkActive
-                                ? _islandActiveAccent
-                                : _islandSurface,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _iconForTool(currentMainTool),
-                                size: 18,
-                                color: !isBookmarkActive
-                                    ? _islandActiveText
-                                    : Colors.black87,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _labelForTool(currentMainTool),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                  color: !isBookmarkActive
-                                      ? _islandActiveText
-                                      : Colors.black87,
+              child: _isToolsExpanded
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxExpandedWidth),
+                        child: SizedBox(
+                          height: 40,
+                          child: ScrollConfiguration(
+                            behavior: const _MouseDraggableScrollBehavior(),
+                            child: _HorizontalScrollFade(
+                              controller: _toolsScrollController,
+                              child: SingleChildScrollView(
+                                controller: _toolsScrollController,
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final t in tools) ...[
+                                      ChoiceChip(
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        shape: const StadiumBorder(),
+                                        backgroundColor: Colors.white70,
+                                        selectedColor: _islandActiveAccent,
+                                        labelStyle: TextStyle(
+                                          fontSize: 12,
+                                          color: _activeTool == t
+                                              ? _islandActiveText
+                                              : Colors.black87,
+                                        ),
+                                        iconTheme: IconThemeData(
+                                          size: 15,
+                                          color: _activeTool == t
+                                              ? _islandActiveText
+                                              : Colors.black87,
+                                        ),
+                                        label: Text(_labelForTool(t)),
+                                        avatar: Icon(_iconForTool(t), size: 15),
+                                        selected: _activeTool == t,
+                                        onSelected: (_) {
+                                          setState(() {
+                                            _activeTool = t;
+                                            _isToolsExpanded = false;
+                                          });
+                                        },
+                                      ),
+                                      const SizedBox(width: 4),
+                                    ],
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                Icons.chevron_left,
-                                size: 17,
-                                color: !isBookmarkActive
-                                    ? _islandActiveText
-                                    : Colors.black87,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-              ),
+                    )
+                  : InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () {
+                        setState(() {
+                          _isToolsExpanded = true;
+                          _isZoomExpanded = false;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: ShapeDecoration(
+                          shape: const StadiumBorder(),
+                          color: !isBookmarkActive
+                              ? _islandActiveAccent
+                              : _islandSurface,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _iconForTool(currentMainTool),
+                              size: 18,
+                              color: !isBookmarkActive
+                                  ? _islandActiveText
+                                  : Colors.black87,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _labelForTool(currentMainTool),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: !isBookmarkActive
+                                    ? _islandActiveText
+                                    : Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_left,
+                              size: 17,
+                              color: !isBookmarkActive
+                                  ? _islandActiveText
+                                  : Colors.black87,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -1679,7 +1695,7 @@ class _EditorScreenState extends State<EditorScreen> {
         side: const BorderSide(color: _islandBorder, width: 1.0),
       ),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: _isZoomExpanded
             ? Padding(
@@ -1783,95 +1799,107 @@ class _EditorScreenState extends State<EditorScreen> {
         borderRadius: BorderRadius.circular(28),
         child: SizedBox(
           height: 54,
-          child: ListView.separated(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-            scrollDirection: Axis.horizontal,
-            itemCount: _project.palette.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              if (index == _project.palette.length) {
-                return Tooltip(
-                  message: 'Přidat barvu a symbol',
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () {
-                      _collapseFloatingMenus();
-                      _openPaletteItemDialog();
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white70,
-                        border: Border.all(color: Colors.black45, width: 1.2),
+          child: ScrollConfiguration(
+            behavior: const _MouseDraggableScrollBehavior(),
+            child: _HorizontalScrollFade(
+              controller: _paletteScrollController,
+              child: ListView.separated(
+                controller: _paletteScrollController,
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                scrollDirection: Axis.horizontal,
+                itemCount: _project.palette.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  if (index == _project.palette.length) {
+                    return Tooltip(
+                      message: 'Přidat barvu a symbol',
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          _collapseFloatingMenus();
+                          _openPaletteItemDialog();
+                        },
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white70,
+                            border: Border.all(color: Colors.black45, width: 1.2),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.add,
+                            size: 20,
+                            color: Colors.black87,
+                          ),
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.add, size: 20, color: Colors.black87),
-                    ),
-                  ),
-                );
-              }
+                    );
+                  }
 
-              final item = _project.palette[index];
-              final isSelected =
-                  isColorToolActive && _selectedColorIndex == index;
-              final isDark =
-                  ThemeData.estimateBrightnessForColor(item.color) ==
-                      Brightness.dark;
+                  final item = _project.palette[index];
+                  final isSelected =
+                      isColorToolActive && _selectedColorIndex == index;
+                  final isDark =
+                      ThemeData.estimateBrightnessForColor(item.color) ==
+                          Brightness.dark;
 
-              return Tooltip(
-                message: '${item.name} (dlouhý stisk: upravit)',
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedColorIndex = index;
-                      _isToolsExpanded = false;
-                      _isZoomExpanded = false;
-                      if (_activeTool != GridTool.fill) {
-                        _activeTool = GridTool.draw;
-                      }
-                    });
-                  },
-                  onLongPress: () {
-                    _collapseFloatingMenus();
-                    _openPaletteItemDialog(editIndex: index);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: item.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isSelected ? Colors.black : Colors.black38,
-                        width: isSelected ? 3 : 1.1,
+                  return Tooltip(
+                    message: '${item.name} (dlouhý stisk: upravit)',
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedColorIndex = index;
+                          _isToolsExpanded = false;
+                          _isZoomExpanded = false;
+                          if (_activeTool != GridTool.fill) {
+                            _activeTool = GridTool.draw;
+                          }
+                        });
+                      },
+                      onLongPress: () {
+                        _collapseFloatingMenus();
+                        _openPaletteItemDialog(editIndex: index);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: item.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected ? Colors.black : Colors.black38,
+                            width: isSelected ? 3 : 1.1,
+                          ),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 12,
+                                    spreadRadius: 1,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          item.symbol,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.35),
-                                blurRadius: 5,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      item.symbol,
-                      style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -1892,10 +1920,11 @@ class _EditorScreenState extends State<EditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: const Color(0xFFD1D5DB),
+          backgroundColor: _topBarSurface,
+          surfaceTintColor: Colors.transparent,
           foregroundColor: Colors.black87,
-          elevation: 3,
-          shadowColor: Colors.black45,
+          elevation: 6,
+          shadowColor: Colors.black54,
           shape: const Border(
             bottom: BorderSide(color: _islandBorder, width: 1.0),
           ),
@@ -1979,23 +2008,25 @@ class _EditorScreenState extends State<EditorScreen> {
                 },
                 onPointerUp: (_) => _strokeSnapshotSaved = false,
                 onPointerCancel: (_) => _strokeSnapshotSaved = false,
-                child: PatternGridCanvas(
-                  project: _project,
-                  selectedColorIndex: _selectedColorIndex,
-                  activeTool: _activeTool,
-                  showSymbols: _showSymbols,
-                  selectedCells: _selectedCells,
-                  controller: _gridController,
-                  onZoomChanged: (zoom) {
-                    setState(() => _zoomPercent = zoom * 100);
-                  },
-                  onCellTapOrDrag: _onCellTapOrDrag,
-                  onPickColor: _onPickColor,
-                  onWandSelect: _onWandSelect,
-                  onFill: _onFill,
-                  onSetBookmark: _onSetBookmark,
-                  onToggleCompletedRow: _toggleCompletedRow,
-                  onToggleCompletedCol: _toggleCompletedCol,
+                child: RepaintBoundary(
+                  child: PatternGridCanvas(
+                    project: _project,
+                    selectedColorIndex: _selectedColorIndex,
+                    activeTool: _activeTool,
+                    showSymbols: _showSymbols,
+                    selectedCells: _selectedCells,
+                    controller: _gridController,
+                    onZoomChanged: (zoom) {
+                      setState(() => _zoomPercent = zoom * 100);
+                    },
+                    onCellTapOrDrag: _onCellTapOrDrag,
+                    onPickColor: _onPickColor,
+                    onWandSelect: _onWandSelect,
+                    onFill: _onFill,
+                    onSetBookmark: _onSetBookmark,
+                    onToggleCompletedRow: _toggleCompletedRow,
+                    onToggleCompletedCol: _toggleCompletedCol,
+                  ),
                 ),
               ),
             ),
@@ -2042,4 +2073,115 @@ class _PaletteDialogResult {
   const _PaletteDialogResult.delete()
       : item = null,
         delete = true;
+}
+
+class _MouseDraggableScrollBehavior extends MaterialScrollBehavior {
+  const _MouseDraggableScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      };
+}
+
+class _HorizontalScrollFade extends StatefulWidget {
+  final ScrollController controller;
+  final Widget child;
+  final double fadeWidth;
+
+  const _HorizontalScrollFade({
+    required this.controller,
+    required this.child,
+    this.fadeWidth = 26,
+  });
+
+  @override
+  State<_HorizontalScrollFade> createState() => _HorizontalScrollFadeState();
+}
+
+class _HorizontalScrollFadeState extends State<_HorizontalScrollFade> {
+  bool _showLeft = false;
+  bool _showRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_updateFade);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateFade());
+  }
+
+  @override
+  void didUpdateWidget(covariant _HorizontalScrollFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_updateFade);
+      widget.controller.addListener(_updateFade);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updateFade());
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_updateFade);
+    super.dispose();
+  }
+
+  void _updateFade() {
+    if (!mounted || !widget.controller.hasClients) return;
+    final pos = widget.controller.position;
+    final hasOverflow = pos.maxScrollExtent > 1.0;
+    final nextLeft = hasOverflow && pos.pixels > 2.0;
+    final nextRight = hasOverflow && pos.pixels < (pos.maxScrollExtent - 2.0);
+    if (nextLeft != _showLeft || nextRight != _showRight) {
+      setState(() {
+        _showLeft = nextLeft;
+        _showRight = nextRight;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _updateFade();
+        return false;
+      },
+      child: ShaderMask(
+        shaderCallback: (Rect bounds) {
+          if (bounds.width <= 0) {
+            return const LinearGradient(colors: [Colors.white, Colors.white])
+                .createShader(bounds);
+          }
+          final leftStop = _showLeft
+              ? (widget.fadeWidth / bounds.width).clamp(0.0, 0.45)
+              : 0.0;
+          final rightStop = _showRight
+              ? (1.0 - (widget.fadeWidth / bounds.width).clamp(0.0, 0.45))
+              : 1.0;
+
+          return LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              _showLeft ? Colors.transparent : Colors.white,
+              const Color.fromARGB(255, 173, 173, 173),
+              const Color.fromARGB(255, 173, 173, 173),
+              _showRight ? Colors.transparent : Colors.white,
+            ],
+            stops: [
+              0.0,
+              leftStop,
+              rightStop,
+              1.0,
+            ],
+          ).createShader(bounds);
+        },
+        blendMode: BlendMode.dstIn,
+        child: widget.child,
+      ),
+    );
+  }
 }

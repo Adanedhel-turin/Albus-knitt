@@ -1,12 +1,10 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/grid_type.dart';
 import '../models/pattern_project.dart';
+import 'pdf_file_saver.dart';
 
 class PdfPatternExportService {
   String _gridTypeLabel(GridType type) {
@@ -268,8 +266,9 @@ class PdfPatternExportService {
                       const colHeaderH = 14.0;
                       const peyoteExtraCols = 0.5;
 
-                      final extraCols =
-                          project.gridType == GridType.peyote ? peyoteExtraCols : 0.0;
+                      final extraCols = project.gridType == GridType.peyote
+                          ? peyoteExtraCols
+                          : 0.0;
                       final usableW = math.max(40.0, availW - rowHeaderW);
                       final usableH = math.max(40.0, availH - colHeaderH);
 
@@ -286,8 +285,7 @@ class PdfPatternExportService {
 
                       final totalGridW =
                           rowHeaderW + (project.width + extraCols) * cellW;
-                      final totalGridH =
-                          colHeaderH + project.height * cellH;
+                      final totalGridH = colHeaderH + project.height * cellH;
 
                       return pw.SizedBox(
                         width: totalGridW,
@@ -357,8 +355,7 @@ class PdfPatternExportService {
                               }
                             }
 
-                            final rowNumSize =
-                                (cellH * 0.68).clamp(4.5, 8.5);
+                            final rowNumSize = (cellH * 0.68).clamp(4.5, 8.5);
 
                             for (int r = 0; r < project.height; r++) {
                               final cellBottomY =
@@ -401,7 +398,8 @@ class PdfPatternExportService {
                                 );
 
                               final offsetX =
-                                  (project.gridType == GridType.peyote && r.isOdd)
+                                  (project.gridType == GridType.peyote &&
+                                          r.isOdd)
                                       ? cellW * 0.5
                                       : 0.0;
 
@@ -423,7 +421,8 @@ class PdfPatternExportService {
                                       cellW >= 5.0) {
                                     final isDark =
                                         ThemeData.estimateBrightnessForColor(
-                                                item.color) ==
+                                              item.color,
+                                            ) ==
                                             Brightness.dark;
                                     _drawVectorSymbol(
                                       canvas,
@@ -579,25 +578,6 @@ class PdfPatternExportService {
     final safeFileName =
         '${_asciiSafe(project.title).replaceAll(RegExp(r'[^\w\-]+'), '_')}_pracovni_list.pdf';
 
-    final savedPath = await FilePicker.platform.saveFile(
-      dialogTitle: 'Ulozit pracovni list PDF',
-      fileName: safeFileName,
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
-      bytes: bytes,
-    );
-
-    if (savedPath != null && savedPath.isNotEmpty) {
-      final file = File(savedPath);
-      if (!await file.exists()) {
-        await file.writeAsBytes(bytes, flush: true);
-      }
-      return file.path;
-    }
-
-    final dir = await getApplicationDocumentsDirectory();
-    final fallbackFile = File('${dir.path}${Platform.pathSeparator}$safeFileName');
-    await fallbackFile.writeAsBytes(bytes, flush: true);
-    return fallbackFile.path;
+    return savePdfBytes(bytes: bytes, fileName: safeFileName);
   }
 }
