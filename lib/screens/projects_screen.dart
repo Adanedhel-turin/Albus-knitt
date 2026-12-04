@@ -175,6 +175,53 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     }
   }
 
+  Future<void> _renameProjectDialog(PatternProject project) async {
+    final controller = TextEditingController(text: project.title);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Přejmenovat vzor'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Nový název'),
+            onSubmitted: (value) {
+              final trimmed = value.trim();
+              if (trimmed.isNotEmpty) {
+                Navigator.of(ctx).pop(trimmed);
+              }
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Zrušit'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final trimmed = controller.text.trim();
+                if (trimmed.isNotEmpty) {
+                  Navigator.of(ctx).pop(trimmed);
+                }
+              },
+              child: const Text('Uložit'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (newName == null || newName.isEmpty || newName == project.title) return;
+
+    final updatedList = await _storage.upsertProject(
+      project.copyWith(title: newName),
+    );
+    if (!mounted) return;
+    setState(() => _projects = updatedList);
+  }
+
   Future<void> _showPatternTooLargeDialog(PatternProject source) async {
     await showDialog<void>(
       context: context,
@@ -460,7 +507,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                       PopupMenuButton<String>(
                                         tooltip: 'Další akce',
                                         onSelected: (value) {
-                                          if (value == 'pattern') {
+                                          if (value == 'rename') {
+                                            _renameProjectDialog(proj);
+                                          } else if (value == 'pattern') {
                                             _createPatternDialog(proj);
                                           } else if (value == 'refresh') {
                                             _refreshPattern(proj);
@@ -469,6 +518,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                           }
                                         },
                                         itemBuilder: (ctx) => [
+                                          const PopupMenuItem(
+                                            value: 'rename',
+                                            child: ListTile(
+                                              dense: true,
+                                              contentPadding: EdgeInsets.zero,
+                                              leading: Icon(Icons.edit_outlined),
+                                              title: Text('Přejmenovat'),
+                                            ),
+                                          ),
                                           if (!proj.isGeneratedPattern)
                                             const PopupMenuItem(
                                               value: 'pattern',

@@ -3,33 +3,51 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/palette_item.dart';
 import '../models/pattern_project.dart';
+import 'legacy_file_loader.dart';
 
 class ProjectStorageService {
   static const String _storageKey = 'albus_knitt_projects_v1';
+
+  List<PatternProject> _parseProjectsJson(String content) {
+    final decoded = jsonDecode(content);
+    if (decoded is! List) {
+      return [];
+    }
+
+    final projects = decoded
+        .map<PatternProject>(
+          (item) => PatternProject.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+
+    projects.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return projects;
+  }
 
   Future<List<PatternProject>> loadProjects() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final content = prefs.getString(_storageKey);
-      if (content == null || content.trim().isEmpty) {
-        return [];
+
+      if (content != null && content.trim().isNotEmpty) {
+        return _parseProjectsJson(content);
       }
 
-      final decoded = jsonDecode(content);
-      if (decoded is! List) {
-        return [];
+      // Jednorázová migrace ze starého JSON souboru na ne-webových platformách (např. Linux)
+      if (!kIsWeb) {
+        final legacyRaw = await loadLegacyProjectsJsonRaw();
+        if (legacyRaw != null && legacyRaw.trim().isNotEmpty) {
+          final migrated = _parseProjectsJson(legacyRaw);
+          if (migrated.isNotEmpty) {
+            await saveProjects(migrated);
+            return migrated;
+          }
+        }
       }
 
-      final projects = decoded
-          .map<PatternProject>(
-            (item) => PatternProject.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
-          )
-          .toList();
-
-      projects.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return projects;
+      return [];
     } catch (e) {
       if (kDebugMode) {
         debugPrint('Chyba při načítání vzorů: $e');
