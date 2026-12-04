@@ -1,26 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/palette_item.dart';
 import '../models/pattern_project.dart';
 
 class ProjectStorageService {
-  static const String _fileName = 'albus_knitt_projects.json';
-
-  Future<File> _getStorageFile() async {
-    final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/$_fileName');
-  }
+  static const String _storageKey = 'albus_knitt_projects_v1';
 
   Future<List<PatternProject>> loadProjects() async {
     try {
-      final file = await _getStorageFile();
-      if (!await file.exists()) {
-        return [];
-      }
-
-      final content = await file.readAsString();
-      if (content.trim().isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final content = prefs.getString(_storageKey);
+      if (content == null || content.trim().isEmpty) {
         return [];
       }
 
@@ -39,15 +30,18 @@ class ProjectStorageService {
 
       projects.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       return projects;
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Chyba při načítání vzorů: $e');
+      }
       return [];
     }
   }
 
   Future<void> saveProjects(List<PatternProject> projects) async {
-    final file = await _getStorageFile();
+    final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(projects.map((p) => p.toJson()).toList());
-    await file.writeAsString(encoded, flush: true);
+    await prefs.setString(_storageKey, encoded);
   }
 
   Future<List<PatternProject>> upsertProject(PatternProject project) async {
