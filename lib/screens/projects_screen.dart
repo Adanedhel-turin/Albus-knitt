@@ -576,12 +576,12 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         actions: [
           IconButton(
             tooltip: 'Importovat zálohu (JSON)',
-            icon: const Icon(Icons.file_upload_outlined),
+            icon: const Icon(Icons.file_download_outlined),
             onPressed: _importProjectsFromFile,
           ),
           IconButton(
             tooltip: 'Exportovat všechny vzory (JSON)',
-            icon: const Icon(Icons.file_download_outlined),
+            icon: const Icon(Icons.file_upload_outlined),
             onPressed: _projects.isEmpty ? null : () => _exportProjects(_projects),
           ),
         ],
@@ -612,7 +612,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _importProjectsFromFile,
-                        icon: const Icon(Icons.file_upload_outlined),
+                        icon: const Icon(Icons.file_download_outlined),
                         label: const Text('Importovat ze zálohy (JSON)'),
                       ),
                     ],
@@ -687,7 +687,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                             child: ListTile(
                                               dense: true,
                                               contentPadding: EdgeInsets.zero,
-                                              leading: Icon(Icons.file_download_outlined),
+                                              leading: Icon(Icons.file_upload_outlined),
                                               title: Text('Exportovat vzor (JSON)'),
                                             ),
                                           ),
