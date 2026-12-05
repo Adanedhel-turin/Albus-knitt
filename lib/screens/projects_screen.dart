@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../models/grid_type.dart';
 import '../models/palette_item.dart';
 import '../models/pattern_project.dart';
@@ -44,14 +45,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     });
   }
 
-  String _gridTypeLabel(GridType type) {
+  String _gridTypeLabel(GridType type, AppStrings s) {
     switch (type) {
       case GridType.square:
-        return 'Čtverce (výšivka)';
+        return s.isEn ? 'Squares (cross-stitch)' : 'Čtverce (výšivka)';
       case GridType.knitting:
-        return 'Pletení';
+        return s.isEn ? 'Knitting' : 'Pletení';
       case GridType.peyote:
-        return 'Rokajl (peyote)';
+        return s.isEn ? 'Beadwork (peyote)' : 'Rokajl (peyote)';
     }
   }
 
@@ -63,16 +64,58 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return cleaned.isEmpty ? 'vzor' : cleaned;
   }
 
-  Future<void> _openHelpDialog() async {
+  Widget _buildLanguageSwitch(AppLocaleController localeController) {
+    final isEn = localeController.isEnglish;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE5E7EB),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF6B7280), width: 1.0),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final lang in AppLanguage.values) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => localeController.setLanguage(lang),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: localeController.language == lang
+                      ? const Color(0xFF1F2937)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(
+                  lang.shortLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: localeController.language == lang
+                        ? Colors.white
+                        : Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openHelpDialog(AppStrings s) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.help_outline),
-              SizedBox(width: 8),
-              Expanded(child: Text('Nápověda k aplikaci')),
+              const Icon(Icons.help_outline),
+              const SizedBox(width: 8),
+              Expanded(child: Text(s.helpTitle)),
             ],
           ),
           content: SizedBox(
@@ -83,136 +126,116 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Stručný přehled ikon a funkcí, abys měla vše hned po ruce.',
+                    s.helpSubtitle,
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 14),
-                  const _HelpSectionHeader(title: 'Knihovna vzorů a zálohy'),
-                  const _HelpItemRow(
+                  _HelpSectionHeader(title: s.helpSecLibrary),
+                  _HelpItemRow(
                     icon: Icons.add,
-                    title: 'Nový vzor',
-                    description:
-                        'Založí prázdný vzor zadané šířky, výšky a techniky mřížky.',
+                    title: s.helpNewTitle,
+                    description: s.helpNewDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.file_download_outlined,
-                    title: 'Importovat zálohu (JSON)',
-                    description:
-                        'Načte uložené vzory ze souboru .json – u shodných vzorů si zvolíš, zda je přepsat nebo přidat jako kopie.',
+                    title: s.helpImportTitle,
+                    description: s.helpImportDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.file_upload_outlined,
-                    title: 'Exportovat zálohu / vzor (JSON)',
-                    description:
-                        'Uloží všechny vzory najednou (v horní liště) nebo jen jeden vybraný vzor (v menu u karty vzoru).',
+                    title: s.helpExportTitle,
+                    description: s.helpExportDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.grid_view,
-                    title: 'Pattern a aktualizace podle vzoru',
-                    description:
-                        'Opakuje vzor do šířky i pod sebe (2×–6×). Pokud původní vzor upravíš, tlačítkem Aktualizovat (ikona synchronizace) pattern přepočítáš.',
+                    title: s.helpRepeatTitle,
+                    description: s.helpRepeatDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.more_vert,
-                    title: 'Další akce u vzoru',
-                    description:
-                        'Umožní vzor přejmenovat, vyexportovat do JSONu, vytvořit z něj pattern nebo ho smazat.',
+                    title: s.helpMenuTitle,
+                    description: s.helpMenuDesc,
                   ),
                   const SizedBox(height: 12),
-                  const _HelpSectionHeader(title: 'Nástroje na plátně v editoru'),
-                  const _HelpItemRow(
+                  _HelpSectionHeader(title: s.helpSecTools),
+                  _HelpItemRow(
                     icon: Icons.pan_tool,
-                    title: 'Posun',
-                    description:
-                        'Bezpečný posun mřížky prstem nebo myší bez nechtěného kreslení do políček.',
+                    title: s.helpPanTitle,
+                    description: s.helpPanDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.brush,
-                    title: 'Tužka a Guma (ikona gumy)',
-                    description:
-                        'Tužka kreslí aktivní barvou, guma maže políčka (nebo celý označený výběr, pokud nějaký existuje).',
+                    title: s.helpDrawEraseTitle,
+                    description: s.helpDrawEraseDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.colorize,
-                    title: 'Kapátko',
-                    description:
-                        'Klepnutím na políčko v mřížce převezme jeho barvu a přepne zpět na tužku.',
+                    title: s.helpPickerTitle,
+                    description: s.helpPickerDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.auto_awesome,
-                    title: 'Kouzelná hůlka',
-                    description:
-                        'Označí všechna políčka stejné barvy ve vzoru. Výběr pak můžeš najednou přebarvit kbelíkem nebo smazat.',
+                    title: s.helpWandTitle,
+                    description: s.helpWandDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.format_color_fill,
-                    title: 'Kbelík',
-                    description:
-                        'Vyplní souvislou plochu stejné barvy – nebo přebarví všechna aktuálně označená políčka.',
+                    title: s.helpBucketTitle,
+                    description: s.helpBucketDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.pentagon_outlined,
-                    title: 'Obrysy tvarů',
-                    description:
-                        'Tažením po mřížce vykreslí obrys obdélníku, kruhu, elipsy, trojúhelníku nebo mnohoúhelníku (u mnohoúhelníku lze nastavit 3–12 stran).',
+                    title: s.helpShapesTitle,
+                    description: s.helpShapesDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.bookmark,
-                    title: 'Záložka',
-                    description:
-                        'Uloží aktuální pozici řádku a sloupce, kde jsi při tvoření skončila (dalším klepnutím na stejné místo ji schováš).',
+                    title: s.helpBookmarkTitle,
+                    description: s.helpBookmarkDesc,
                   ),
                   const SizedBox(height: 12),
-                  const _HelpSectionHeader(title: 'Mřížka, barvy a symboly'),
-                  const _HelpItemRow(
+                  _HelpSectionHeader(title: s.helpSecGrid),
+                  _HelpItemRow(
                     icon: Icons.grid_view,
-                    title: 'Technika mřížky',
-                    description:
-                        'Přepíná tvar buněk mezi čtverci (výšivka), obdélníky (pletení) a posunutými řadami (rokajl / peyote).',
+                    title: s.helpGridTypeTitle,
+                    description: s.helpGridTypeDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.tune,
-                    title: 'Úprava mřížky a barev',
-                    description:
-                        'Umožní plátno oříznout/rozšířit nebo přepočítat jeho hrubost a změnit počet barev v paletě.',
+                    title: s.helpTuneTitle,
+                    description: s.helpTuneDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.inventory_2_outlined,
-                    title: 'Materiály a spotřeba',
-                    description:
-                        'Zobrazí přehled barev, kódů materiálů, poznámek a přesný počet i procentuální podíl políček.',
+                    title: s.helpMaterialsTitle,
+                    description: s.helpMaterialsDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.add_circle_outline,
-                    title: 'Přidání a úprava barvy v paletě',
-                    description:
-                        'Tlačítko + přidá novou barvu se symbolem; dlouhý stisk na barvě otevře její úpravu (včetně R/G/B posuvníků a náhledu) nebo smazání.',
+                    title: s.helpPaletteEditTitle,
+                    description: s.helpPaletteEditDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.abc,
-                    title: 'Symboly v buňkách',
-                    description:
-                        'Zapíná nebo vypíná zobrazení symbolů v buňkách – stejný stav se použije i při exportu do PDF.',
+                    title: s.helpSymbolsTitle,
+                    description: s.helpSymbolsDesc,
                   ),
                   const SizedBox(height: 12),
-                  const _HelpSectionHeader(title: 'Fotky, PDF, historie a řádky'),
-                  const _HelpItemRow(
+                  _HelpSectionHeader(title: s.helpSecMisc),
+                  _HelpItemRow(
                     icon: Icons.photo_library,
-                    title: 'Převést fotku na vzor',
-                    description:
-                        'Otevře převodník obrázku do mřížky s nastavením rozměrů, techniky a počtu barev.',
+                    title: s.helpPhotoTitle,
+                    description: s.helpPhotoDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.picture_as_pdf,
-                    title: 'Export pracovního listu do PDF',
-                    description:
-                        'Vygeneruje přehledný pracovní list s mřížkou, číslováním řádků a sloupců a legendou spotřeby barev.',
+                    title: s.helpPdfTitle,
+                    description: s.helpPdfDesc,
                   ),
-                  const _HelpItemRow(
+                  _HelpItemRow(
                     icon: Icons.undo,
-                    title: 'Zpět / Znovu a odškrtávání řad',
-                    description:
-                        'Šipky vlevo nahoře vrací nebo opakují kroky; klepnutím na čísla řádků či sloupců kolem mřížky si odškrtáváš hotové úseky.',
+                    title: s.helpUndoRowsTitle,
+                    description: s.helpUndoRowsDesc,
                   ),
                 ],
               ),
@@ -221,7 +244,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Zavřít'),
+              child: Text(s.close),
             ),
           ],
         );
@@ -229,10 +252,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
-  Future<void> _exportProjects(List<PatternProject> list, {String? customName}) async {
+  Future<void> _exportProjects(
+    List<PatternProject> list,
+    AppStrings s, {
+    String? customName,
+  }) async {
     if (list.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Zatím tu nejsou žádné vzory k exportu.')),
+        SnackBar(content: Text(s.nothingToExport)),
       );
       return;
     }
@@ -253,21 +280,19 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            savedInfo == null
-                ? 'Export zálohy dokončen.'
-                : 'Záloha uložena: $savedInfo',
+            savedInfo == null ? s.exportDone : s.backupSaved(savedInfo),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export se nezdařil: $e')),
+        SnackBar(content: Text(s.exportFailed(e))),
       );
     }
   }
 
-  Future<void> _importProjectsFromFile() async {
+  Future<void> _importProjectsFromFile(AppStrings s) async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -282,7 +307,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       if (bytes == null || bytes.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vybraný soubor se nepodařilo přečíst.')),
+          SnackBar(content: Text(s.unreadableFile)),
         );
         return;
       }
@@ -300,23 +325,22 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           context: context,
           builder: (ctx) {
             return AlertDialog(
-              title: const Text('Nalezeny existující vzory'),
+              title: Text(s.existingPatternsFound),
               content: Text(
-                'V souboru je ${incoming.length} vzorů, z toho $duplicateCount už v knihovně máš. '
-                'Chceš je aktualizovat (přepsat), nebo přidat jako nové kopie?',
+                s.existingPatternsBody(incoming.length, duplicateCount),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(null),
-                  child: const Text('Zrušit'),
+                  child: Text(s.cancel),
                 ),
                 OutlinedButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Přidat jako kopie'),
+                  child: Text(s.addAsCopies),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Aktualizovat existující'),
+                  child: Text(s.updateExisting),
                 ),
               ],
             );
@@ -338,14 +362,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Import hotov: přidáno ${outcome.summary.addedCount}, aktualizováno ${outcome.summary.updatedCount}.',
+            s.importSummary(outcome.summary.addedCount, outcome.summary.updatedCount),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Import zálohy selhal: $e')),
+        SnackBar(content: Text(s.importFailed(e))),
       );
     }
   }
@@ -367,8 +391,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     }
   }
 
-  Future<void> _createNewProjectDialog() async {
-    final titleController = TextEditingController(text: 'Nový vzor');
+  Future<void> _createNewProjectDialog(AppStrings s) async {
+    final titleController = TextEditingController(text: s.defaultPatternName);
     final widthController = TextEditingController(text: '30');
     final heightController = TextEditingController(text: '30');
     GridType selectedType = GridType.square;
@@ -379,32 +403,25 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              title: const Text('Nový vzor'),
+              title: Text(s.newPattern),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(
                       controller: titleController,
-                      decoration: const InputDecoration(labelText: 'Název vzoru'),
+                      decoration: InputDecoration(labelText: s.patternNameLabel),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<GridType>(
                       initialValue: selectedType,
-                      decoration: const InputDecoration(labelText: 'Technika / tvar'),
-                      items: const [
-                        DropdownMenuItem(
-                          value: GridType.square,
-                          child: Text('Čtverce (výšivka)'),
-                        ),
-                        DropdownMenuItem(
-                          value: GridType.knitting,
-                          child: Text('Pletení'),
-                        ),
-                        DropdownMenuItem(
-                          value: GridType.peyote,
-                          child: Text('Rokajl (peyote)'),
-                        ),
+                      decoration: InputDecoration(labelText: s.techniqueLabel),
+                      items: [
+                        for (final t in GridType.values)
+                          DropdownMenuItem(
+                            value: t,
+                            child: Text(_gridTypeLabel(t, s)),
+                          ),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -419,7 +436,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           child: TextField(
                             controller: widthController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Šířka (ok/stehů)'),
+                            decoration: InputDecoration(labelText: s.widthLabel),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -427,7 +444,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           child: TextField(
                             controller: heightController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Výška (řad)'),
+                            decoration: InputDecoration(labelText: s.heightLabel),
                           ),
                         ),
                       ],
@@ -438,14 +455,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Zrušit'),
+                  child: Text(s.cancel),
                 ),
                 FilledButton(
                   onPressed: () {
                     final w = (int.tryParse(widthController.text) ?? 30).clamp(5, 200);
                     final h = (int.tryParse(heightController.text) ?? 30).clamp(5, 200);
                     final name = titleController.text.trim().isEmpty
-                        ? 'Nový vzor'
+                        ? s.defaultPatternName
                         : titleController.text.trim();
 
                     final proj = PatternProject.empty(
@@ -459,7 +476,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     );
                     Navigator.of(ctx).pop(proj);
                   },
-                  child: const Text('Vytvořit'),
+                  child: Text(s.create),
                 ),
               ],
             );
@@ -473,18 +490,18 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     }
   }
 
-  Future<void> _renameProjectDialog(PatternProject project) async {
+  Future<void> _renameProjectDialog(PatternProject project, AppStrings s) async {
     final controller = TextEditingController(text: project.title);
 
     final newName = await showDialog<String>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Přejmenovat vzor'),
+          title: Text(s.renameDialogTitle),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Nový název'),
+            decoration: InputDecoration(labelText: s.newNameLabel),
             onSubmitted: (value) {
               final trimmed = value.trim();
               if (trimmed.isNotEmpty) {
@@ -495,7 +512,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Zrušit'),
+              child: Text(s.cancel),
             ),
             FilledButton(
               onPressed: () {
@@ -504,7 +521,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   Navigator.of(ctx).pop(trimmed);
                 }
               },
-              child: const Text('Uložit'),
+              child: Text(s.save),
             ),
           ],
         );
@@ -520,23 +537,25 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     setState(() => _projects = updatedList);
   }
 
-  Future<void> _showPatternTooLargeDialog(PatternProject source) async {
+  Future<void> _showPatternTooLargeDialog(PatternProject source, AppStrings s) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Pattern nelze vytvořit'),
+          title: Text(s.patternTooLargeTitle),
           content: Text(
-            'Vzor „${source.title}“ má rozměr ${source.width}×${source.height}. '
-            'Pattern lze vytvořit pouze ze vzorů do rozměru '
-            '${PatternProject.maxSourceDimensionForPattern}×${PatternProject.maxSourceDimensionForPattern}, '
-            'aby výsledný pattern nepřesáhl '
-            '${PatternProject.maxPatternDimension}×${PatternProject.maxPatternDimension} a zůstal přehledný.',
+            s.patternTooLargeBody(
+              source.title,
+              source.width,
+              source.height,
+              PatternProject.maxSourceDimensionForPattern,
+              PatternProject.maxPatternDimension,
+            ),
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Rozumím'),
+              child: Text(s.understood),
             ),
           ],
         );
@@ -544,14 +563,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     );
   }
 
-  Future<void> _createPatternDialog(PatternProject source) async {
+  Future<void> _createPatternDialog(PatternProject source, AppStrings s) async {
     if (source.isGeneratedPattern) return;
 
     if (!PatternProject.isSourceSizeEligibleForPattern(
       source.width,
       source.height,
     )) {
-      await _showPatternTooLargeDialog(source);
+      await _showPatternTooLargeDialog(source, s);
       return;
     }
 
@@ -559,7 +578,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     final maxY = PatternProject.maxAllowedRepeatForDimension(source.height);
     if (maxX < PatternProject.minRepeatPerAxis ||
         maxY < PatternProject.minRepeatPerAxis) {
-      await _showPatternTooLargeDialog(source);
+      await _showPatternTooLargeDialog(source, s);
       return;
     }
 
@@ -582,29 +601,29 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             final resultH = source.height * safeY;
 
             return AlertDialog(
-              title: const Text('Vytvořit pattern'),
+              title: Text(s.createRepeatDialogTitle),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ze vzoru: ${source.title} (${source.width}×${source.height})',
+                      s.fromSourceLabel(source.title, source.width, source.height),
                       style: Theme.of(ctx).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Max. rozměr patternu: ${PatternProject.maxPatternDimension}×${PatternProject.maxPatternDimension} (max. $maxX×$maxY opakování)',
+                      s.maxRepeatInfo(PatternProject.maxPatternDimension, maxX, maxY),
                       style: Theme.of(ctx).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: titleController,
-                      decoration: const InputDecoration(labelText: 'Název patternu'),
+                      decoration: InputDecoration(labelText: s.repeatNameLabel),
                       onChanged: (_) => customNameEdited = true,
                     ),
                     const SizedBox(height: 16),
-                    Text('Opakování do šířky (2×–${maxX}×):'),
+                    Text(s.repeatHorizontalLabel(maxX)),
                     const SizedBox(height: 6),
                     SegmentedButton<int>(
                       segments: [
@@ -631,7 +650,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    Text('Opakování pod sebe (2×–${maxY}×):'),
+                    Text(s.repeatVerticalLabel(maxY)),
                     const SizedBox(height: 6),
                     SegmentedButton<int>(
                       segments: [
@@ -666,7 +685,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Výsledný rozměr: $resultW × $resultH',
+                        s.resultingSizeLabel(resultW, resultH),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -676,11 +695,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Zrušit'),
+                  child: Text(s.cancel),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Vytvořit pattern'),
+                  child: Text(s.createRepeatButton),
                 ),
               ],
             );
@@ -703,14 +722,14 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Vytvořen pattern ${finalX}×$finalY ze vzoru „${source.title}“.',
+            s.repeatCreatedSnack(finalX, finalY, source.title),
           ),
         ),
       );
     }
   }
 
-  Future<void> _refreshPattern(PatternProject pattern) async {
+  Future<void> _refreshPattern(PatternProject pattern, AppStrings s) async {
     final hadSource = _projects.any((p) => p.id == pattern.sourceProjectId);
     final updatedList = await _storage.refreshPatternFromSource(pattern.id);
     if (!mounted) return;
@@ -718,11 +737,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          hadSource
-              ? 'Pattern „${pattern.title}“ byl aktualizován podle původního vzoru.'
-              : 'Původní vzor už nebyl nalezen – pattern zůstal zachován samostatně.',
-        ),
+        content: Text(s.patternRefreshedSnack(pattern.title, hadSource)),
       ),
     );
   }
@@ -736,31 +751,36 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final localeController = AppLocaleScope.of(context);
+    final s = AppStrings(localeController.language);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Moje vzory'),
+        title: Text(s.myPatternsTitle),
         actions: [
+          _buildLanguageSwitch(localeController),
           IconButton(
-            tooltip: 'Nápověda',
+            tooltip: s.helpTooltip,
             icon: const Icon(Icons.help_outline),
-            onPressed: _openHelpDialog,
+            onPressed: () => _openHelpDialog(s),
           ),
           IconButton(
-            tooltip: 'Importovat zálohu (JSON)',
+            tooltip: s.importBackupJson,
             icon: const Icon(Icons.file_download_outlined),
-            onPressed: _importProjectsFromFile,
+            onPressed: () => _importProjectsFromFile(s),
           ),
           IconButton(
-            tooltip: 'Exportovat všechny vzory (JSON)',
+            tooltip: s.exportAllJson,
             icon: const Icon(Icons.file_upload_outlined),
-            onPressed: _projects.isEmpty ? null : () => _exportProjects(_projects),
+            onPressed:
+                _projects.isEmpty ? null : () => _exportProjects(_projects, s),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createNewProjectDialog,
+        onPressed: () => _createNewProjectDialog(s),
         icon: const Icon(Icons.add),
-        label: const Text('Nový vzor'),
+        label: Text(s.newPattern),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(30),
           side: const BorderSide(color: Color(0xFF6B7280), width: 1.0),
@@ -773,18 +793,18 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Zatím tu nejsou žádné uložené vzory.'),
+                      Text(s.noProjectsYet),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: _createNewProjectDialog,
+                        onPressed: () => _createNewProjectDialog(s),
                         icon: const Icon(Icons.add),
-                        label: const Text('Vytvořit první vzor'),
+                        label: Text(s.createFirstPattern),
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
-                        onPressed: _importProjectsFromFile,
+                        onPressed: () => _importProjectsFromFile(s),
                         icon: const Icon(Icons.file_download_outlined),
-                        label: const Text('Importovat ze zálohy (JSON)'),
+                        label: Text(s.importBackupJson),
                       ),
                     ],
                   ),
@@ -826,69 +846,70 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                         ),
                                       ),
                                       PopupMenuButton<String>(
-                                        tooltip: 'Další akce',
+                                        tooltip: s.moreActionsTooltip,
                                         onSelected: (value) {
                                           if (value == 'rename') {
-                                            _renameProjectDialog(proj);
+                                            _renameProjectDialog(proj, s);
                                           } else if (value == 'export') {
                                             _exportProjects(
                                               [proj],
+                                              s,
                                               customName: '${_safeFileStem(proj.title)}.json',
                                             );
                                           } else if (value == 'pattern') {
-                                            _createPatternDialog(proj);
+                                            _createPatternDialog(proj, s);
                                           } else if (value == 'refresh') {
-                                            _refreshPattern(proj);
+                                            _refreshPattern(proj, s);
                                           } else if (value == 'delete') {
                                             _deleteProject(proj);
                                           }
                                         },
                                         itemBuilder: (ctx) => [
-                                          const PopupMenuItem(
+                                          PopupMenuItem(
                                             value: 'rename',
                                             child: ListTile(
                                               dense: true,
                                               contentPadding: EdgeInsets.zero,
-                                              leading: Icon(Icons.edit_outlined),
-                                              title: Text('Přejmenovat'),
+                                              leading: const Icon(Icons.edit_outlined),
+                                              title: Text(s.rename),
                                             ),
                                           ),
-                                          const PopupMenuItem(
+                                          PopupMenuItem(
                                             value: 'export',
                                             child: ListTile(
                                               dense: true,
                                               contentPadding: EdgeInsets.zero,
-                                              leading: Icon(Icons.file_upload_outlined),
-                                              title: Text('Exportovat vzor (JSON)'),
+                                              leading: const Icon(Icons.file_upload_outlined),
+                                              title: Text(s.exportSingleJson),
                                             ),
                                           ),
                                           if (!proj.isGeneratedPattern)
-                                            const PopupMenuItem(
+                                            PopupMenuItem(
                                               value: 'pattern',
                                               child: ListTile(
                                                 dense: true,
                                                 contentPadding: EdgeInsets.zero,
-                                                leading: Icon(Icons.grid_view),
-                                                title: Text('Vytvořit pattern'),
+                                                leading: const Icon(Icons.grid_view),
+                                                title: Text(s.createPatternAction),
                                               ),
                                             ),
                                           if (proj.isGeneratedPattern)
-                                            const PopupMenuItem(
+                                            PopupMenuItem(
                                               value: 'refresh',
                                               child: ListTile(
                                                 dense: true,
                                                 contentPadding: EdgeInsets.zero,
-                                                leading: Icon(Icons.sync),
-                                                title: Text('Aktualizovat podle vzoru'),
+                                                leading: const Icon(Icons.sync),
+                                                title: Text(s.refreshPatternAction),
                                               ),
                                             ),
-                                          const PopupMenuItem(
+                                          PopupMenuItem(
                                             value: 'delete',
                                             child: ListTile(
                                               dense: true,
                                               contentPadding: EdgeInsets.zero,
-                                              leading: Icon(Icons.delete_outline),
-                                              title: Text('Smazat vzor'),
+                                              leading: const Icon(Icons.delete_outline),
+                                              title: Text(s.deletePattern),
                                             ),
                                           ),
                                         ],
@@ -896,15 +917,19 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                     ],
                                   ),
                                   Text(
-                                    '${_gridTypeLabel(proj.gridType)} • ${proj.width}×${proj.height}',
+                                    '${_gridTypeLabel(proj.gridType, s)} • ${proj.width}×${proj.height}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                   Text(
-                                    proj.isGeneratedPattern
-                                        ? 'Pattern ${proj.repeatX}×${proj.repeatY} • ř. ${proj.activeRow + 1}, sl. ${proj.activeCol + 1}'
-                                        : 'Záložka: ř. ${proj.activeRow + 1}, sl. ${proj.activeCol + 1}',
+                                    s.cardBookmarkLine(
+                                      proj.isGeneratedPattern,
+                                      proj.repeatX,
+                                      proj.repeatY,
+                                      proj.activeRow + 1,
+                                      proj.activeCol + 1,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context).textTheme.bodySmall,
@@ -918,15 +943,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                         ActionChip(
                                           visualDensity: VisualDensity.compact,
                                           avatar: const Icon(Icons.grid_view, size: 16),
-                                          label: const Text('Pattern'),
-                                          onPressed: () => _createPatternDialog(proj),
+                                          label: Text(s.patternChip),
+                                          onPressed: () => _createPatternDialog(proj, s),
                                         ),
                                       if (proj.isGeneratedPattern)
                                         ActionChip(
                                           visualDensity: VisualDensity.compact,
                                           avatar: const Icon(Icons.sync, size: 16),
-                                          label: const Text('Aktualizovat'),
-                                          onPressed: () => _refreshPattern(proj),
+                                          label: Text(s.refreshChip),
+                                          onPressed: () => _refreshPattern(proj, s),
                                         ),
                                     ],
                                   ),

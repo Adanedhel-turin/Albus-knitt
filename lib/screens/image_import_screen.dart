@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
+import '../l10n/app_strings.dart';
 import '../models/grid_type.dart';
 import '../models/pattern_project.dart';
 import '../services/image_to_pattern_service.dart';
@@ -53,6 +54,17 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
         widget.initialProject.height.clamp(_minDimension, _maxDimension);
   }
 
+  String _gridTypeLabel(GridType type, AppStrings s) {
+    switch (type) {
+      case GridType.square:
+        return s.isEn ? 'Squares (cross-stitch)' : 'Čtverce (výšivka)';
+      case GridType.knitting:
+        return s.isEn ? 'Knitting' : 'Pletení';
+      case GridType.peyote:
+        return s.isEn ? 'Beadwork (peyote)' : 'Rokajl (peyote)';
+    }
+  }
+
   void _syncHeightFromWidth() {
     final ratio = _sourceAspectRatio;
     if (!_keepAspectRatio || ratio == null || ratio <= 0) return;
@@ -67,7 +79,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
         (_gridHeight * ratio).round().clamp(_minDimension, _maxDimension);
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage(AppStrings s) async {
     setState(() => _errorText = null);
 
     final result = await FilePicker.platform.pickFiles(
@@ -80,15 +92,13 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
     final bytes = file.bytes;
 
     if (bytes == null) {
-      setState(
-        () => _errorText = 'Nepodařilo se přečíst data vybraného souboru.',
-      );
+      setState(() => _errorText = s.unreadableImageData);
       return;
     }
 
     final decoded = img.decodeImage(bytes);
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
-      setState(() => _errorText = 'Nepodařilo se načíst rozměry obrázku.');
+      setState(() => _errorText = s.unreadableImageDimensions);
       return;
     }
 
@@ -102,10 +112,10 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
         _syncHeightFromWidth();
       }
     });
-    _recomputePreview();
+    _recomputePreview(s);
   }
 
-  void _recomputePreview() {
+  void _recomputePreview(AppStrings s) {
     final bytes = _imageBytes;
     if (bytes == null) return;
 
@@ -122,18 +132,19 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
       });
     } catch (e) {
       setState(() {
-        _errorText = 'Chyba při převodu obrázku: $e';
+        _errorText = s.imageConvertError(e);
       });
     }
   }
 
-  void _applyToEditor() {
+  void _applyToEditor(AppStrings s) {
     final preview = _previewData;
     if (preview == null) return;
 
     final updatedProject = widget.initialProject.copyWith(
-      title:
-          _fileName != null ? 'Vzor: $_fileName' : widget.initialProject.title,
+      title: _fileName != null
+          ? s.importedPatternTitle(_fileName!)
+          : widget.initialProject.title,
       gridType: _gridType,
       width: _gridWidth,
       height: _gridHeight,
@@ -148,6 +159,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final previewProject = _previewData == null
         ? null
         : widget.initialProject.copyWith(
@@ -169,15 +181,15 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
         shape: const Border(
           bottom: BorderSide(color: _borderColor, width: 1.0),
         ),
-        title: const Text(
-          'Převod fotky na mřížku',
+        title: Text(
+          s.imageImportTitle,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: FilledButton.icon(
-              onPressed: _previewData == null ? null : _applyToEditor,
+              onPressed: _previewData == null ? null : () => _applyToEditor(s),
               style: FilledButton.styleFrom(
                 backgroundColor: _activeAccent,
                 foregroundColor: _activeText,
@@ -186,7 +198,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                 shape: const StadiumBorder(),
               ),
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Použít v editoru'),
+              label: Text(s.useInEditorButton),
             ),
           ),
         ],
@@ -208,14 +220,14 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                   Row(
                     children: [
                       FilledButton.icon(
-                        onPressed: _pickImage,
+                        onPressed: () => _pickImage(s),
                         style: FilledButton.styleFrom(
                           backgroundColor: _activeAccent,
                           foregroundColor: _activeText,
                           shape: const StadiumBorder(),
                         ),
                         icon: const Icon(Icons.image_search, size: 18),
-                        label: const Text('Vybrat obrázek'),
+                        label: Text(s.chooseImageButton),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -232,7 +244,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                             ),
                           ),
                           child: Text(
-                            _fileName ?? 'Zatím není vybrán žádný obrázek',
+                            _fileName ?? s.noImageSelected,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13,
@@ -257,17 +269,19 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     activeTrackColor: _activeAccent,
-                    title: const Text(
-                      'Zachovat poměr stran fotky',
-                      style: TextStyle(
+                    title: Text(
+                      s.keepPhotoAspectRatio,
+                      style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         color: Colors.black87,
                       ),
                     ),
                     subtitle: Text(
                       _sourceAspectRatio == null
-                          ? 'Načti obrázek pro výpočet poměru'
-                          : 'Poměr šířka : výška = ${_sourceAspectRatio!.toStringAsFixed(2)} : 1',
+                          ? s.loadImageForRatio
+                          : s.aspectRatioSubtitle(
+                              _sourceAspectRatio!.toStringAsFixed(2),
+                            ),
                       style: const TextStyle(color: Colors.black54),
                     ),
                     value: _keepAspectRatio,
@@ -279,7 +293,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                         }
                       });
                       if (value) {
-                        _recomputePreview();
+                        _recomputePreview(s);
                       }
                     },
                   ),
@@ -291,7 +305,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Šířka mřížky: $_gridWidth ok/stehů',
+                              s.gridWidthStitches(_gridWidth),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -311,7 +325,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                                   _syncHeightFromWidth();
                                 });
                               },
-                              onChangeEnd: (_) => _recomputePreview(),
+                              onChangeEnd: (_) => _recomputePreview(s),
                             ),
                           ],
                         ),
@@ -322,7 +336,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Výška mřížky: $_gridHeight řad',
+                              s.gridHeightRows(_gridHeight),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -342,7 +356,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                                   _syncWidthFromHeight();
                                 });
                               },
-                              onChangeEnd: (_) => _recomputePreview(),
+                              onChangeEnd: (_) => _recomputePreview(s),
                             ),
                           ],
                         ),
@@ -356,7 +370,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Počet barev: $_maxColors',
+                              s.colorCountSliderLabel(_maxColors),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -372,7 +386,7 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                               value: _maxColors.toDouble(),
                               onChanged: (v) =>
                                   setState(() => _maxColors = v.round()),
-                              onChangeEnd: (_) => _recomputePreview(),
+                              onChangeEnd: (_) => _recomputePreview(s),
                             ),
                           ],
                         ),
@@ -394,19 +408,12 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
                               fontWeight: FontWeight.w600,
                               color: Colors.black87,
                             ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: GridType.square,
-                                child: Text('Čtverce (výšivka)'),
-                              ),
-                              DropdownMenuItem(
-                                value: GridType.knitting,
-                                child: Text('Pletení'),
-                              ),
-                              DropdownMenuItem(
-                                value: GridType.peyote,
-                                child: Text('Rokajl (peyote)'),
-                              ),
+                            items: [
+                              for (final t in GridType.values)
+                                DropdownMenuItem(
+                                  value: t,
+                                  child: Text(_gridTypeLabel(t, s)),
+                                ),
                             ],
                             onChanged: (val) {
                               if (val != null) setState(() => _gridType = val);
@@ -422,10 +429,10 @@ class _ImageImportScreenState extends State<ImageImportScreen> {
           ),
           Expanded(
             child: previewProject == null
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'Vyber fotku nebo obrázek pro zobrazení náhledu mřížky.',
-                      style: TextStyle(color: Colors.black54),
+                      s.selectPhotoPlaceholder,
+                      style: const TextStyle(color: Colors.black54),
                     ),
                   )
                 : RepaintBoundary(

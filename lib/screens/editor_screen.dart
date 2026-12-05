@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../models/grid_type.dart';
 import '../models/palette_item.dart';
 import '../models/pattern_project.dart';
@@ -15,16 +16,16 @@ enum _GridResizeMode {
 }
 
 enum _ResizeAnchor {
-  center('Ze středu'),
-  topLeft('Horní levý roh'),
-  topCenter('Horní střed'),
-  bottomLeft('Dolní levý roh'),
-  bottomRight('Dolní pravý roh'),
-  leftCenter('Levý střed'),
-  rightCenter('Pravý střed');
+  center('center'),
+  topLeft('topLeft'),
+  topCenter('topCenter'),
+  bottomLeft('bottomLeft'),
+  bottomRight('bottomRight'),
+  leftCenter('leftCenter'),
+  rightCenter('rightCenter');
 
-  final String label;
-  const _ResizeAnchor(this.label);
+  final String key;
+  const _ResizeAnchor(this.key);
 }
 
 class EditorScreen extends StatefulWidget {
@@ -155,6 +156,17 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
+  String _gridTypeLabel(GridType type, AppStrings s) {
+    switch (type) {
+      case GridType.square:
+        return s.isEn ? 'Squares (cross-stitch)' : 'Čtverce (výšivka)';
+      case GridType.knitting:
+        return s.isEn ? 'Knitting' : 'Pletení';
+      case GridType.peyote:
+        return s.isEn ? 'Beadwork (peyote)' : 'Rokajl (peyote)';
+    }
+  }
+
   Widget _buildShapeIcon(
     ShapeKind shape, {
     required double size,
@@ -188,18 +200,18 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  String _labelForShape(ShapeKind shape) {
+  String _labelForShape(ShapeKind shape, AppStrings s) {
     switch (shape) {
       case ShapeKind.rectangle:
-        return 'Obdélník / čtverec';
+        return s.shapeRectangle;
       case ShapeKind.circle:
-        return 'Kruh';
+        return s.shapeCircle;
       case ShapeKind.ellipse:
-        return 'Elipsa';
+        return s.shapeEllipse;
       case ShapeKind.triangle:
-        return 'Trojúhelník';
+        return s.shapeTriangle;
       case ShapeKind.polygon:
-        return 'Mnohoúhelník ($_polygonSides)';
+        return s.shapePolygon(_polygonSides);
     }
   }
 
@@ -224,24 +236,24 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  String _labelForTool(GridTool tool) {
+  String _labelForTool(GridTool tool, AppStrings s) {
     switch (tool) {
       case GridTool.view:
-        return 'Posun';
+        return s.toolPan;
       case GridTool.draw:
-        return 'Tužka';
+        return s.toolDraw;
       case GridTool.erase:
-        return 'Guma';
+        return s.toolErase;
       case GridTool.picker:
-        return 'Kapátko';
+        return s.toolPicker;
       case GridTool.wand:
-        return 'Hůlka';
+        return s.toolWand;
       case GridTool.fill:
-        return 'Kbelík';
+        return s.toolBucket;
       case GridTool.bookmark:
-        return 'Záložka';
+        return s.toolBookmark;
       case GridTool.shape:
-        return 'Tvar';
+        return s.toolShape;
     }
   }
 
@@ -445,7 +457,7 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  void _onWandSelect(int row, int col) {
+  void _onWandSelect(int row, int col, AppStrings s) {
     final targetColor = _project.grid[row][col];
     final matches = <(int, int)>{};
 
@@ -465,9 +477,7 @@ class _EditorScreenState extends State<EditorScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Vybráno ${matches.length} políček – přebarvíš kbelíkem nebo smažeš gumou.',
-          ),
+          content: Text(s.wandSelectedSnack(matches.length)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -586,7 +596,7 @@ class _EditorScreenState extends State<EditorScreen> {
     Navigator.of(context).pop(_project);
   }
 
-  Future<void> _exportToPdf() async {
+  Future<void> _exportToPdf(AppStrings s) async {
     final path = await PdfPatternExportService().exportProjectToPdf(
       _project,
       showSymbols: _showSymbols,
@@ -596,7 +606,7 @@ class _EditorScreenState extends State<EditorScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('PDF uloženo: $path'),
+          content: Text(s.pdfSavedSnack(path)),
           duration: const Duration(seconds: 4),
         ),
       );
@@ -617,7 +627,10 @@ class _EditorScreenState extends State<EditorScreen> {
     return dr * dr + dg * dg + db * db;
   }
 
-  (List<PaletteItem>, Map<int, int>) _adjustPalette(int clampedColors) {
+  (List<PaletteItem>, Map<int, int>) _adjustPalette(
+    int clampedColors,
+    AppStrings s,
+  ) {
     final usage = _countPaletteUsage();
     var nextPalette = [for (final item in _project.palette) item.copyWith()];
     final indexMap = <int, int>{
@@ -677,7 +690,7 @@ class _EditorScreenState extends State<EditorScreen> {
       nextPalette.add(
         PaletteItem(
           id: '${DateTime.now().microsecondsSinceEpoch}_$idx',
-          name: 'Barva ${idx + 1}',
+          name: s.defaultColorName(idx + 1),
           color: color,
           symbol: sym,
         ),
@@ -691,6 +704,7 @@ class _EditorScreenState extends State<EditorScreen> {
     required int newWidth,
     required int newHeight,
     required int targetColorCount,
+    required AppStrings s,
   }) {
     final clampedW = newWidth.clamp(5, 250);
     final clampedH = newHeight.clamp(5, 250);
@@ -698,7 +712,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
     _recordUndoState();
 
-    final (nextPalette, indexMap) = _adjustPalette(clampedColors);
+    final (nextPalette, indexMap) = _adjustPalette(clampedColors, s);
 
     final resizedGrid = List.generate(clampedH, (r) {
       final srcR = ((r + 0.5) * _project.height / clampedH)
@@ -744,6 +758,7 @@ class _EditorScreenState extends State<EditorScreen> {
     required int newHeight,
     required int targetColorCount,
     required _ResizeAnchor anchor,
+    required AppStrings s,
   }) {
     final clampedW = newWidth.clamp(5, 250);
     final clampedH = newHeight.clamp(5, 250);
@@ -751,7 +766,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
     _recordUndoState();
 
-    final (nextPalette, indexMap) = _adjustPalette(clampedColors);
+    final (nextPalette, indexMap) = _adjustPalette(clampedColors, s);
 
     final int dx;
     final int dy;
@@ -831,7 +846,7 @@ class _EditorScreenState extends State<EditorScreen> {
     });
   }
 
-  Future<void> _openAdjustDialog() async {
+  Future<void> _openAdjustDialog(AppStrings s) async {
     int widthVal = _project.width;
     int heightVal = _project.height;
     int colorCountVal = _project.palette.length;
@@ -873,7 +888,7 @@ class _EditorScreenState extends State<EditorScreen> {
             }
 
             return AlertDialog(
-              title: const Text('Úprava mřížky a barev'),
+              title: Text(s.adjustDialogTitle),
               content: SingleChildScrollView(
                 child: SizedBox(
                   width: 360,
@@ -882,40 +897,40 @@ class _EditorScreenState extends State<EditorScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SegmentedButton<_GridResizeMode>(
-                        segments: const [
+                        segments: [
                           ButtonSegment(
                             value: _GridResizeMode.cropOrExpand,
-                            label: Text('Ořez / rozšíření'),
+                            label: Text(s.modeCropExpand),
                           ),
                           ButtonSegment(
                             value: _GridResizeMode.resample,
-                            label: Text('Hrubost'),
+                            label: Text(s.modeResample),
                           ),
                         ],
                         selected: {mode},
-                        onSelectionChanged: (s) {
-                          setDialogState(() => mode = s.first);
+                        onSelectionChanged: (sel) {
+                          setDialogState(() => mode = sel.first);
                         },
                       ),
                       const SizedBox(height: 10),
                       Text(
                         mode == _GridResizeMode.cropOrExpand
-                            ? 'Zachová existující buňky 1:1 a plátno ořízne nebo rozšíří.'
-                            : 'Přepočítá celý vzor na menší (hrubší) nebo větší (jemnější) mřížku.',
+                            ? s.modeCropExpandDesc
+                            : s.modeResampleDesc,
                         style: Theme.of(ctx).textTheme.bodySmall,
                       ),
                       if (mode == _GridResizeMode.cropOrExpand) ...[
                         const SizedBox(height: 10),
                         DropdownButtonFormField<_ResizeAnchor>(
-                          value: anchor,
-                          decoration: const InputDecoration(
-                            labelText: 'Odkud oříznout / přidat',
+                          initialValue: anchor,
+                          decoration: InputDecoration(
+                            labelText: s.anchorLabelTitle,
                           ),
                           items: _ResizeAnchor.values
                               .map(
                                 (a) => DropdownMenuItem(
                                   value: a,
-                                  child: Text(a.label),
+                                  child: Text(s.anchorText(a.key)),
                                 ),
                               )
                               .toList(),
@@ -930,7 +945,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
-                        title: const Text('Zachovat poměr stran'),
+                        title: Text(s.keepAspectRatio),
                         value: keepAspectRatio,
                         onChanged: (checked) {
                           setDialogState(() {
@@ -950,8 +965,8 @@ class _EditorScreenState extends State<EditorScreen> {
                             child: TextField(
                               controller: widthCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Šířka (sloupce)',
+                              decoration: InputDecoration(
+                                labelText: s.gridWidthCols,
                               ),
                               onChanged: onWidthChanged,
                             ),
@@ -961,8 +976,8 @@ class _EditorScreenState extends State<EditorScreen> {
                             child: TextField(
                               controller: heightCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Výška (řádky)',
+                              decoration: InputDecoration(
+                                labelText: s.heightLabel,
                               ),
                               onChanged: onHeightChanged,
                             ),
@@ -970,7 +985,7 @@ class _EditorScreenState extends State<EditorScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Text('Počet barev v paletě: $colorCountVal'),
+                      Text(s.paletteCountLabel(colorCountVal)),
                       Slider(
                         min: 1,
                         max: 32,
@@ -989,7 +1004,7 @@ class _EditorScreenState extends State<EditorScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Zrušit'),
+                  child: Text(s.cancel),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -1002,16 +1017,18 @@ class _EditorScreenState extends State<EditorScreen> {
                         newHeight: h,
                         targetColorCount: colorCountVal,
                         anchor: anchor,
+                        s: s,
                       );
                     } else {
                       _applyGridAndPaletteAdjustment(
                         newWidth: w,
                         newHeight: h,
                         targetColorCount: colorCountVal,
+                        s: s,
                       );
                     }
                   },
-                  child: const Text('Použít'),
+                  child: Text(s.apply),
                 ),
               ],
             );
@@ -1073,12 +1090,12 @@ class _EditorScreenState extends State<EditorScreen> {
     });
   }
 
-  Future<void> _openPaletteItemDialog({int? editIndex}) async {
+  Future<void> _openPaletteItemDialog(AppStrings s, {int? editIndex}) async {
     final isEditing = editIndex != null;
     final existing = isEditing ? _project.palette[editIndex] : null;
 
     final nameController = TextEditingController(
-      text: existing?.name ?? 'Barva ${_project.palette.length + 1}',
+      text: existing?.name ?? s.defaultColorName(_project.palette.length + 1),
     );
     final codeController = TextEditingController(
       text: existing?.materialCode ?? '',
@@ -1110,7 +1127,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
             return AlertDialog(
               title: Text(
-                isEditing ? 'Upravit barvu a materiál' : 'Nová barva a materiál',
+                isEditing ? s.editColorDialogTitle : s.newColorDialogTitle,
               ),
               content: SizedBox(
                 width: 360,
@@ -1185,38 +1202,36 @@ class _EditorScreenState extends State<EditorScreen> {
                           children: [
                             TextField(
                               controller: nameController,
-                              decoration: const InputDecoration(
-                                labelText: 'Název barvy / příze / korálků',
+                              decoration: InputDecoration(
+                                labelText: s.colorNameFieldLabel,
                               ),
                             ),
                             const SizedBox(height: 10),
                             TextField(
                               controller: codeController,
-                              decoration: const InputDecoration(
-                                labelText:
-                                    'Kód odstínu / materiálu (např. DMC 310)',
+                              decoration: InputDecoration(
+                                labelText: s.materialCodeFieldLabel,
                               ),
                             ),
                             const SizedBox(height: 10),
                             TextField(
                               controller: noteController,
-                              decoration: const InputDecoration(
-                                labelText:
-                                    'Poznámka (např. složení, klubíčko)',
+                              decoration: InputDecoration(
+                                labelText: s.noteFieldLabel,
                               ),
                             ),
                             const SizedBox(height: 10),
                             TextField(
                               controller: symbolController,
                               maxLength: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Symbol (1–2 znaky)',
+                              decoration: InputDecoration(
+                                labelText: s.symbolFieldLabel,
                                 counterText: '',
                               ),
                               onChanged: (_) => setDialogState(() {}),
                             ),
                             const SizedBox(height: 8),
-                            const Text('Rychlé symboly:'),
+                            Text(s.quickSymbolsLabel),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 6,
@@ -1236,7 +1251,7 @@ class _EditorScreenState extends State<EditorScreen> {
                               }).toList(),
                             ),
                             const SizedBox(height: 12),
-                            const Text('Vzorník barev:'),
+                            Text(s.colorSwatchesLabel),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 6,
@@ -1265,7 +1280,7 @@ class _EditorScreenState extends State<EditorScreen> {
                               }).toList(),
                             ),
                             const SizedBox(height: 10),
-                            Text('Červená (R): $rVal'),
+                            Text(s.redSliderLabel(rVal)),
                             Slider(
                               min: 0,
                               max: 255,
@@ -1275,7 +1290,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                     Color.fromARGB(255, v.round(), gVal, bVal);
                               }),
                             ),
-                            Text('Zelená (G): $gVal'),
+                            Text(s.greenSliderLabel(gVal)),
                             Slider(
                               min: 0,
                               max: 255,
@@ -1285,7 +1300,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                     Color.fromARGB(255, rVal, v.round(), bVal);
                               }),
                             ),
-                            Text('Modrá (B): $bVal'),
+                            Text(s.blueSliderLabel(bVal)),
                             Slider(
                               min: 0,
                               max: 255,
@@ -1311,16 +1326,16 @@ class _EditorScreenState extends State<EditorScreen> {
                     style: TextButton.styleFrom(
                       foregroundColor: Theme.of(ctx).colorScheme.error,
                     ),
-                    child: const Text('Smazat'),
+                    child: Text(s.delete),
                   ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Zrušit'),
+                  child: Text(s.cancel),
                 ),
                 FilledButton(
                   onPressed: () {
                     final title = nameController.text.trim().isEmpty
-                        ? 'Barva'
+                        ? s.fallbackColorName
                         : nameController.text.trim();
                     final sym = symbolController.text.trim();
                     final item = PaletteItem(
@@ -1334,7 +1349,7 @@ class _EditorScreenState extends State<EditorScreen> {
                     );
                     Navigator.of(ctx).pop(_PaletteDialogResult.save(item));
                   },
-                  child: const Text('Uložit'),
+                  child: Text(s.save),
                 ),
               ],
             );
@@ -1371,7 +1386,7 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  Future<void> _openMaterialsSheet() async {
+  Future<void> _openMaterialsSheet(AppStrings s) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1402,11 +1417,15 @@ class _EditorScreenState extends State<EditorScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Materiály a spotřeba',
+                                    s.materialsTitle,
                                     style: Theme.of(ctx).textTheme.titleLarge,
                                   ),
                                   Text(
-                                    'Vyplněno: $filledCells / $totalCells políček • Prázdných: $emptyCount',
+                                    s.materialsSummary(
+                                      filledCells,
+                                      totalCells,
+                                      emptyCount,
+                                    ),
                                     style: Theme.of(ctx).textTheme.bodySmall,
                                   ),
                                 ],
@@ -1415,10 +1434,10 @@ class _EditorScreenState extends State<EditorScreen> {
                             FilledButton.icon(
                               onPressed: () async {
                                 Navigator.of(ctx).pop();
-                                await _openPaletteItemDialog();
+                                await _openPaletteItemDialog(s);
                               },
                               icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Přidat'),
+                              label: Text(s.add),
                             ),
                           ],
                         ),
@@ -1443,7 +1462,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
                               final details = <String>[
                                 if (item.materialCode.isNotEmpty)
-                                  'Kód: ${item.materialCode}',
+                                  s.codePrefix(item.materialCode),
                                 if (item.note.isNotEmpty) item.note,
                               ].join(' • ');
 
@@ -1488,7 +1507,10 @@ class _EditorScreenState extends State<EditorScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Počet: $count políček (${pct.toStringAsFixed(1)} %)',
+                                      s.cellCountWithPct(
+                                        count,
+                                        pct.toStringAsFixed(1),
+                                      ),
                                     ),
                                     if (details.isNotEmpty)
                                       Text(
@@ -1503,7 +1525,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                   spacing: 4,
                                   children: [
                                     IconButton(
-                                      tooltip: 'Vybrat barvu do editoru',
+                                      tooltip: s.pickColorTooltip,
                                       icon: const Icon(Icons.brush),
                                       onPressed: () {
                                         setState(() {
@@ -1514,18 +1536,19 @@ class _EditorScreenState extends State<EditorScreen> {
                                       },
                                     ),
                                     IconButton(
-                                      tooltip: 'Upravit materiál',
+                                      tooltip: s.editMaterialTooltip,
                                       icon: const Icon(Icons.edit_outlined),
                                       onPressed: () async {
                                         Navigator.of(ctx).pop();
                                         await _openPaletteItemDialog(
+                                          s,
                                           editIndex: index,
                                         );
                                       },
                                     ),
                                     if (_project.palette.length > 1)
                                       IconButton(
-                                        tooltip: 'Smazat z palety',
+                                        tooltip: s.deleteFromPaletteTooltip,
                                         icon: const Icon(Icons.delete_outline),
                                         onPressed: () {
                                           _deletePaletteIndex(index);
@@ -1550,7 +1573,7 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _buildShapeToolButton() {
+  Widget _buildShapeToolButton(AppStrings s) {
     final isShapeActive = _activeTool == GridTool.shape;
     const menuOrder = [
       ShapeKind.polygon,
@@ -1579,18 +1602,18 @@ class _EditorScreenState extends State<EditorScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final s in menuOrder)
+                  for (final shape in menuOrder)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Tooltip(
-                        message: _labelForShape(s),
+                        message: _labelForShape(shape, s),
                         child: Material(
-                          color: _activeShape == s
+                          color: _activeShape == shape
                               ? _islandActiveAccent
                               : Colors.white70,
                           shape: CircleBorder(
                             side: BorderSide(
-                              color: _activeShape == s
+                              color: _activeShape == shape
                                   ? _islandActiveAccent
                                   : Colors.black38,
                               width: 1.0,
@@ -1601,11 +1624,11 @@ class _EditorScreenState extends State<EditorScreen> {
                             customBorder: const CircleBorder(),
                             onTap: () {
                               setState(() {
-                                _activeShape = s;
+                                _activeShape = shape;
                                 _activeTool = GridTool.shape;
                                 _isToolsExpanded = false;
                                 _isZoomExpanded = false;
-                                if (s != ShapeKind.polygon) {
+                                if (shape != ShapeKind.polygon) {
                                   _isShapeMenuExpanded = false;
                                 }
                               });
@@ -1614,9 +1637,9 @@ class _EditorScreenState extends State<EditorScreen> {
                               width: 34,
                               height: 34,
                               child: _buildShapeIcon(
-                                s,
+                                shape,
                                 size: 18,
-                                color: _activeShape == s
+                                color: _activeShape == shape
                                     ? _islandActiveText
                                     : Colors.black87,
                               ),
@@ -1715,7 +1738,7 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _buildTopLeftMiniIsland(BuildContext context) {
+  Widget _buildTopLeftMiniIsland(BuildContext context, AppStrings s) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1736,7 +1759,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                   padding: EdgeInsets.zero,
-                  tooltip: 'Zpět (Undo)',
+                  tooltip: s.undoTooltip,
                   icon: const Icon(Icons.undo, size: 18, color: Colors.black87),
                   onPressed: _canUndo ? _undo : null,
                 ),
@@ -1744,7 +1767,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                   padding: EdgeInsets.zero,
-                  tooltip: 'Znovu (Redo)',
+                  tooltip: s.redoTooltip,
                   icon: const Icon(Icons.redo, size: 18, color: Colors.black87),
                   onPressed: _canRedo ? _redo : null,
                 ),
@@ -1764,7 +1787,12 @@ class _EditorScreenState extends State<EditorScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Text(
-              'Ř${_project.activeRow + 1}·S${_project.activeCol + 1} · ${_project.width}×${_project.height}',
+              s.coordsBadge(
+                _project.activeRow + 1,
+                _project.activeCol + 1,
+                _project.width,
+                _project.height,
+              ),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Colors.black87,
                     fontWeight: FontWeight.w700,
@@ -1776,7 +1804,7 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _buildFloatingToolsStack(BuildContext context) {
+  Widget _buildFloatingToolsStack(BuildContext context, AppStrings s) {
     const tools = [
       GridTool.view,
       GridTool.draw,
@@ -1812,7 +1840,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Výběr (${_selectedCells.length})',
+                    s.selectionLabel(_selectedCells.length),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Colors.black87,
                           fontWeight: FontWeight.w700,
@@ -1829,16 +1857,19 @@ class _EditorScreenState extends State<EditorScreen> {
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
+                        children: [
+                          const Icon(
                             Icons.delete_sweep,
                             size: 15,
                             color: Colors.black87,
                           ),
-                          SizedBox(width: 3),
+                          const SizedBox(width: 3),
                           Text(
-                            'Smazat',
-                            style: TextStyle(fontSize: 11, color: Colors.black87),
+                            s.delete,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.black87,
+                            ),
                           ),
                         ],
                       ),
@@ -1854,12 +1885,19 @@ class _EditorScreenState extends State<EditorScreen> {
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.deselect, size: 15, color: Colors.black87),
-                          SizedBox(width: 3),
+                        children: [
+                          const Icon(
+                            Icons.deselect,
+                            size: 15,
+                            color: Colors.black87,
+                          ),
+                          const SizedBox(width: 3),
                           Text(
-                            'Zrušit',
-                            style: TextStyle(fontSize: 11, color: Colors.black87),
+                            s.clear,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.black87,
+                            ),
                           ),
                         ],
                       ),
@@ -1871,7 +1909,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
           const SizedBox(height: 6),
         ],
-        _buildShapeToolButton(),
+        _buildShapeToolButton(s),
         const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -1961,7 +1999,7 @@ class _EditorScreenState extends State<EditorScreen> {
                                               ? _islandActiveText
                                               : Colors.black87,
                                         ),
-                                        label: Text(_labelForTool(t)),
+                                        label: Text(_labelForTool(t, s)),
                                         avatar: Icon(_iconForTool(t), size: 15),
                                         selected: _activeTool == t,
                                         onSelected: (_) {
@@ -2014,7 +2052,7 @@ class _EditorScreenState extends State<EditorScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              _labelForTool(currentMainTool),
+                              _labelForTool(currentMainTool, s),
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
@@ -2042,7 +2080,7 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _buildFloatingZoomControl(BuildContext context) {
+  Widget _buildFloatingZoomControl(BuildContext context, AppStrings s) {
     return Material(
       elevation: 6,
       shadowColor: Colors.black54,
@@ -2066,7 +2104,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       constraints:
                           const BoxConstraints(minWidth: 34, minHeight: 34),
                       padding: EdgeInsets.zero,
-                      tooltip: 'Přiblížit',
+                      tooltip: s.zoomInTooltip,
                       icon: const Icon(
                         Icons.zoom_in,
                         size: 19,
@@ -2086,7 +2124,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       constraints:
                           const BoxConstraints(minWidth: 34, minHeight: 34),
                       padding: EdgeInsets.zero,
-                      tooltip: 'Oddálit',
+                      tooltip: s.zoomOutTooltip,
                       icon: const Icon(
                         Icons.zoom_out,
                         size: 19,
@@ -2099,7 +2137,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       constraints:
                           const BoxConstraints(minWidth: 34, minHeight: 34),
                       padding: EdgeInsets.zero,
-                      tooltip: 'Resetovat zoom (100 %)',
+                      tooltip: s.zoomResetTooltip,
                       icon: const Icon(
                         Icons.center_focus_strong,
                         size: 19,
@@ -2145,7 +2183,11 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _buildFloatingColorIsland(BuildContext context, bool isColorToolActive) {
+  Widget _buildFloatingColorIsland(
+    BuildContext context,
+    bool isColorToolActive,
+    AppStrings s,
+  ) {
     return Material(
       elevation: 6,
       shadowColor: Colors.black54,
@@ -2172,12 +2214,12 @@ class _EditorScreenState extends State<EditorScreen> {
                 itemBuilder: (context, index) {
                   if (index == _project.palette.length) {
                     return Tooltip(
-                      message: 'Přidat barvu a symbol',
+                      message: s.addColorSymbolTooltip,
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () {
                           _collapseFloatingMenus();
-                          _openPaletteItemDialog();
+                          _openPaletteItemDialog(s);
                         },
                         child: Container(
                           width: 40,
@@ -2207,7 +2249,7 @@ class _EditorScreenState extends State<EditorScreen> {
                           Brightness.dark;
 
                   return Tooltip(
-                    message: '${item.name} (dlouhý stisk: upravit)',
+                    message: s.colorLongPressTooltip(item.name),
                     child: GestureDetector(
                       onTap: () {
                         setState(() {
@@ -2223,7 +2265,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       },
                       onLongPress: () {
                         _collapseFloatingMenus();
-                        _openPaletteItemDialog(editIndex: index);
+                        _openPaletteItemDialog(s, editIndex: index);
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 140),
@@ -2270,6 +2312,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final isColorToolActive = _activeTool == GridTool.draw ||
         _activeTool == GridTool.fill ||
         _activeTool == GridTool.shape;
@@ -2302,41 +2345,34 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
           actions: [
             PopupMenuButton<GridType>(
-              tooltip: 'Technika mřížky',
+              tooltip: s.gridTechniqueTooltip,
               icon: const Icon(Icons.grid_view),
               onSelected: _changeGridType,
-              itemBuilder: (ctx) => const [
-                PopupMenuItem(
-                  value: GridType.square,
-                  child: Text('Čtverce (výšivka)'),
-                ),
-                PopupMenuItem(
-                  value: GridType.knitting,
-                  child: Text('Pletení'),
-                ),
-                PopupMenuItem(
-                  value: GridType.peyote,
-                  child: Text('Rokajl (peyote)'),
-                ),
+              itemBuilder: (ctx) => [
+                for (final t in GridType.values)
+                  PopupMenuItem(
+                    value: t,
+                    child: Text(_gridTypeLabel(t, s)),
+                  ),
               ],
             ),
             IconButton(
-              tooltip: 'Úprava mřížky a barev',
+              tooltip: s.adjustGridColorsTooltip,
               icon: const Icon(Icons.tune),
-              onPressed: _openAdjustDialog,
+              onPressed: () => _openAdjustDialog(s),
             ),
             IconButton(
-              tooltip: 'Materiály a spotřeba',
+              tooltip: s.materialsUsageTooltip,
               icon: const Icon(Icons.inventory_2_outlined),
-              onPressed: _openMaterialsSheet,
+              onPressed: () => _openMaterialsSheet(s),
             ),
             IconButton(
-              tooltip: 'Exportovat pracovní list do PDF',
+              tooltip: s.exportPdfTooltip,
               icon: const Icon(Icons.picture_as_pdf),
-              onPressed: _exportToPdf,
+              onPressed: () => _exportToPdf(s),
             ),
             IconButton(
-              tooltip: 'Převést fotku na vzor',
+              tooltip: s.photoToPatternTooltip,
               icon: const Icon(Icons.photo_library),
               onPressed: () async {
                 final imported =
@@ -2356,12 +2392,12 @@ class _EditorScreenState extends State<EditorScreen> {
               },
             ),
             IconButton(
-              tooltip: 'Symboly v buňkách',
+              tooltip: s.cellSymbolsTooltip,
               icon: Icon(_showSymbols ? Icons.abc : Icons.grid_off),
               onPressed: () => setState(() => _showSymbols = !_showSymbols),
             ),
             IconButton(
-              tooltip: 'Uložit vzor',
+              tooltip: s.savePatternTooltip,
               icon: const Icon(Icons.save),
               onPressed: _saveAndClose,
             ),
@@ -2394,7 +2430,7 @@ class _EditorScreenState extends State<EditorScreen> {
                     },
                     onCellTapOrDrag: _onCellTapOrDrag,
                     onPickColor: _onPickColor,
-                    onWandSelect: _onWandSelect,
+                    onWandSelect: (r, c) => _onWandSelect(r, c, s),
                     onFill: _onFill,
                     onSetBookmark: _onSetBookmark,
                     onToggleCompletedRow: _toggleCompletedRow,
@@ -2410,17 +2446,17 @@ class _EditorScreenState extends State<EditorScreen> {
             Positioned(
               top: 10,
               left: 10,
-              child: _buildTopLeftMiniIsland(context),
+              child: _buildTopLeftMiniIsland(context, s),
             ),
             Positioned(
               top: 10,
               right: 28,
-              child: _buildFloatingZoomControl(context),
+              child: _buildFloatingZoomControl(context, s),
             ),
             Positioned(
               right: 28,
               bottom: 92,
-              child: _buildFloatingToolsStack(context),
+              child: _buildFloatingToolsStack(context, s),
             ),
             Positioned(
               left: 12,
@@ -2431,7 +2467,11 @@ class _EditorScreenState extends State<EditorScreen> {
                   constraints: BoxConstraints(
                     maxWidth: MediaQuery.of(context).size.width - 44,
                   ),
-                  child: _buildFloatingColorIsland(context, isColorToolActive),
+                  child: _buildFloatingColorIsland(
+                    context,
+                    isColorToolActive,
+                    s,
+                  ),
                 ),
               ),
             ),
