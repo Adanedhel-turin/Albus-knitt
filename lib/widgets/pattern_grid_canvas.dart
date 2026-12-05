@@ -12,6 +12,15 @@ enum GridTool {
   wand,
   fill,
   bookmark,
+  shape,
+}
+
+enum ShapeKind {
+  rectangle,
+  circle,
+  ellipse,
+  triangle,
+  polygon,
 }
 
 class PatternGridController {
@@ -40,8 +49,12 @@ class PatternGridCanvas extends StatefulWidget {
   final PatternProject project;
   final int selectedColorIndex;
   final GridTool activeTool;
+  final ShapeKind activeShape;
+  final int polygonSides;
   final bool showSymbols;
   final Set<(int, int)> selectedCells;
+  final Set<(int, int)> shapePreviewCells;
+  final Color shapePreviewColor;
   final PatternGridController? controller;
   final ValueChanged<double>? onZoomChanged;
   final void Function(int row, int col) onCellTapOrDrag;
@@ -51,14 +64,20 @@ class PatternGridCanvas extends StatefulWidget {
   final void Function(int row, int col)? onSetBookmark;
   final ValueChanged<int>? onToggleCompletedRow;
   final ValueChanged<int>? onToggleCompletedCol;
+  final ValueChanged<Set<(int, int)>>? onShapePreviewChanged;
+  final ValueChanged<Set<(int, int)>>? onApplyShape;
 
   const PatternGridCanvas({
     super.key,
     required this.project,
     required this.selectedColorIndex,
     required this.activeTool,
+    this.activeShape = ShapeKind.rectangle,
+    this.polygonSides = 5,
     this.showSymbols = true,
     this.selectedCells = const {},
+    this.shapePreviewCells = const {},
+    this.shapePreviewColor = const Color(0xFF1E3A8A),
     this.controller,
     this.onZoomChanged,
     required this.onCellTapOrDrag,
@@ -68,6 +87,8 @@ class PatternGridCanvas extends StatefulWidget {
     this.onSetBookmark,
     this.onToggleCompletedRow,
     this.onToggleCompletedCol,
+    this.onShapePreviewChanged,
+    this.onApplyShape,
   });
 
   @override
@@ -87,14 +108,18 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
 
   bool _isDrawingStroke = false;
   (int, int)? _lastPaintedCell;
+  (int, int)? _shapeStartCell;
+  (int, int)? _shapeCurrentCell;
   Size _viewportSize = Size.zero;
 
   bool get _isDrawOrErase =>
       widget.activeTool == GridTool.draw || widget.activeTool == GridTool.erase;
 
+  bool get _isShapeTool => widget.activeTool == GridTool.shape;
+
   bool get _allowPan =>
       widget.activeTool == GridTool.view ||
-      !_isDrawOrErase ||
+      (!_isDrawOrErase && !_isShapeTool) ||
       _activePointers.length >= 2;
 
   @override
@@ -111,9 +136,11 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
       oldWidget.controller?._detach(this);
       widget.controller?._attach(this);
     }
-    if (widget.activeTool == GridTool.view || !_isDrawOrErase) {
+    if (widget.activeTool == GridTool.view ||
+        (!_isDrawOrErase && !_isShapeTool)) {
       _isDrawingStroke = false;
       _lastPaintedCell = null;
+      _clearShapePreview(notify: false);
     }
   }
 
@@ -123,6 +150,18 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     _transformationController.removeListener(_handleTransformChanged);
     _transformationController.dispose();
     super.dispose();
+  }
+
+  void _clearShapePreview({bool notify = true}) {
+    final hadPreview =
+        _shapeStartCell != null ||
+        _shapeCurrentCell != null ||
+        widget.shapePreviewCells.isNotEmpty;
+    _shapeStartCell = null;
+    _shapeCurrentCell = null;
+    if (notify && hadPreview) {
+      widget.onShapePreviewChanged?.call(const {});
+    }
   }
 
   void _handleTransformChanged() {
@@ -175,7 +214,6 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     return Size(w, h);
   }
 
-  // Presny prepocet bodu na souradnice uvnitr platna s ohledem na zoom a posun
   Offset _toSceneOffset(Offset localPos) {
     return _transformationController.toScene(localPos);
   }
@@ -216,6 +254,159 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     return col;
   }
 
+  Set<(int, int)> _computeShapeCells(
+    (int, int) start,
+    (int, int) end,
+  ) {
+    final r0 = start.$1;
+    final c0 = start.$2;
+    final r1 = end.$1;
+    final c1 = end.$2;
+
+    final minR = math.min(r0, r1);
+    final maxR = math.max(r0, r1);
+    final minC = math.min(c0, c1);
+    final maxC = math.max(c0, c1);
+
+    final result = <(int, int)>{};
+
+    void addCell(int r, int c) {
+      if (r >= 0 &&
+          r < widget.project.height &&
+          c >= 0 &&
+          c < widget.project.width) {
+        result.add((r, c));
+      }
+    }
+
+    void addLine(int ra, int ca, int rb, int cb) {
+      int r = ra;
+      int c = ca;
+      final dr = (rb - ra).abs();
+      final dc = (cb - ca).abs();
+      final sr = ra < rb ? 1 : -1;
+      final sc = ca < cb ? 1 : -1;
+      int err = dc - dr;
+
+      while (true) {
+        addCell(r, c);
+        if (r == rb && c == cb) break;
+        final e2 = 2 * err;
+        if (e2 > -dr) {
+          err -= dr;
+          c += sc;
+        }
+        if (e2 < dc) {
+          err += dc;
+          r += sr;
+        }
+      }
+    }
+
+    switch (widget.activeShape) {
+      case ShapeKind.rectangle:
+        addLine(minR, minC, minR, maxC);
+        addLine(minR, maxC, maxR, maxC);
+        addLine(maxR, maxC, maxR, minC);
+        addLine(maxR, minC, minR, minC);
+        break;
+
+      case ShapeKind.circle:
+        final radius = math.max(maxR - minR, maxC - minC);
+        if (radius == 0) {
+          addCell(r0, c0);
+          break;
+        }
+        int x = radius;
+        int y = 0;
+        int decisionOver2 = 1 - x;
+
+        void plotCircleOctants(int cx, int cy, int px, int py) {
+          addCell(cx + px, cy + py);
+          addCell(cx - px, cy + py);
+          addCell(cx + px, cy - py);
+          addCell(cx - px, cy - py);
+          addCell(cx + py, cy + px);
+          addCell(cx - py, cy + px);
+          addCell(cx + py, cy - px);
+          addCell(cx - py, cy - px);
+        }
+
+        while (x >= y) {
+          plotCircleOctants(r0, c0, x, y);
+          y++;
+          if (decisionOver2 <= 0) {
+            decisionOver2 += 2 * y + 1;
+          } else {
+            x--;
+            decisionOver2 += 2 * (y - x) + 1;
+          }
+        }
+        break;
+
+      case ShapeKind.ellipse:
+        if (minR == maxR && minC == maxC) {
+          addCell(minR, minC);
+          break;
+        }
+        final centerR = (minR + maxR) / 2.0;
+        final centerC = (minC + maxC) / 2.0;
+        final radR = math.max(0.5, (maxR - minR) / 2.0);
+        final radC = math.max(0.5, (maxC - minC) / 2.0);
+        final perimeterApprox = math.pi *
+            (3 * (radR + radC) -
+                math.sqrt((3 * radR + radC) * (radR + 3 * radC)));
+        final steps = math.max(36, (perimeterApprox * 2.5).ceil());
+
+        int? prevR;
+        int? prevC;
+        for (int i = 0; i <= steps; i++) {
+          final theta = (2.0 * math.pi * i) / steps;
+          final pr = (centerR + radR * math.sin(theta)).round();
+          final pc = (centerC + radC * math.cos(theta)).round();
+          if (prevR != null && prevC != null) {
+            addLine(prevR, prevC, pr, pc);
+          } else {
+            addCell(pr, pc);
+          }
+          prevR = pr;
+          prevC = pc;
+        }
+        break;
+
+      case ShapeKind.triangle:
+      case ShapeKind.polygon:
+        final sides = widget.activeShape == ShapeKind.triangle
+            ? 3
+            : widget.polygonSides.clamp(3, 12);
+        if (minR == maxR && minC == maxC) {
+          addCell(minR, minC);
+          break;
+        }
+        final centerR = (minR + maxR) / 2.0;
+        final centerC = (minC + maxC) / 2.0;
+        final radR = math.max(0.5, (maxR - minR) / 2.0);
+        final radC = math.max(0.5, (maxC - minC) / 2.0);
+
+        final vertices = <(int, int)>[];
+        for (int i = 0; i < sides; i++) {
+          final angle = -math.pi / 2.0 + (2.0 * math.pi * i) / sides;
+          final vr = (centerR + radR * math.sin(angle)).round();
+          final vc = (centerC + radC * math.cos(angle)).round();
+          vertices.add((vr, vc));
+        }
+
+        for (int i = 0; i < vertices.length; i++) {
+          final a = vertices[i];
+          final b = vertices[(i + 1) % vertices.length];
+          addLine(a.$1, a.$2, b.$1, b.$2);
+        }
+        break;
+    }
+
+    return result;
+  }
+
   void _applyToolAtCell(int row, int col, {required bool isDrag}) {
     switch (widget.activeTool) {
       case GridTool.view:
@@ -246,6 +437,8 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
           widget.onSetBookmark?.call(row, col);
         }
         break;
+      case GridTool.shape:
+        break;
     }
   }
 
@@ -257,6 +450,7 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
         _isDrawingStroke = false;
         _lastPaintedCell = null;
       }
+      _clearShapePreview();
       setState(() {});
       return;
     }
@@ -278,6 +472,13 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     final cell = _hitTestCell(scenePos);
     if (cell == null) return;
 
+    if (_isShapeTool) {
+      _shapeStartCell = cell;
+      _shapeCurrentCell = cell;
+      widget.onShapePreviewChanged?.call(_computeShapeCells(cell, cell));
+      return;
+    }
+
     if (_isDrawOrErase) {
       _isDrawingStroke = true;
       _lastPaintedCell = null;
@@ -291,19 +492,41 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     if (_activePointers.length >= 2 || widget.activeTool == GridTool.view) {
       return;
     }
-    if (!_isDrawingStroke || !_isDrawOrErase) {
-      return;
-    }
 
     final scenePos = _toSceneOffset(event.localPosition);
     final cell = _hitTestCell(scenePos);
     if (cell == null) return;
+
+    if (_isShapeTool && _shapeStartCell != null) {
+      if (cell != _shapeCurrentCell) {
+        _shapeCurrentCell = cell;
+        widget.onShapePreviewChanged
+            ?.call(_computeShapeCells(_shapeStartCell!, cell));
+      }
+      return;
+    }
+
+    if (!_isDrawingStroke || !_isDrawOrErase) {
+      return;
+    }
 
     _applyToolAtCell(cell.$1, cell.$2, isDrag: true);
   }
 
   void _handlePointerUpOrCancel(PointerEvent event) {
     _activePointers.remove(event.pointer);
+
+    if (_isShapeTool && _shapeStartCell != null) {
+      final cells = _computeShapeCells(
+        _shapeStartCell!,
+        _shapeCurrentCell ?? _shapeStartCell!,
+      );
+      _clearShapePreview();
+      if (event is PointerUpEvent) {
+        widget.onApplyShape?.call(cells);
+      }
+    }
+
     if (_activePointers.length < 2) {
       _isDrawingStroke = false;
       _lastPaintedCell = null;
@@ -311,13 +534,13 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     }
   }
 
-  // Vypocet normalizovanych hodnot (0..1) pro posuvniky
   double get _horizontalScrollFraction {
     if (_viewportSize.width <= 0) return 0.5;
     final scale = _transformationController.value.getMaxScaleOnAxis();
     final contentW = _computeCanvasSize().width * scale;
     final tx = _transformationController.value.storage[12];
-    final minTx = math.min(0.0, _viewportSize.width - contentW) - _maxPanExtent * 0.3;
+    final minTx =
+        math.min(0.0, _viewportSize.width - contentW) - _maxPanExtent * 0.3;
     const maxTx = _maxPanExtent * 0.3;
     if ((maxTx - minTx).abs() < 1) return 0.5;
     return ((tx - minTx) / (maxTx - minTx)).clamp(0.0, 1.0);
@@ -328,7 +551,8 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     final scale = _transformationController.value.getMaxScaleOnAxis();
     final contentH = _computeCanvasSize().height * scale;
     final ty = _transformationController.value.storage[13];
-    final minTy = math.min(0.0, _viewportSize.height - contentH) - _maxPanExtent * 0.3;
+    final minTy =
+        math.min(0.0, _viewportSize.height - contentH) - _maxPanExtent * 0.3;
     const maxTy = _maxPanExtent * 0.3;
     if ((maxTy - minTy).abs() < 1) return 0.5;
     return ((ty - minTy) / (maxTy - minTy)).clamp(0.0, 1.0);
@@ -338,7 +562,8 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     if (_viewportSize.width <= 0) return;
     final scale = _transformationController.value.getMaxScaleOnAxis();
     final contentW = _computeCanvasSize().width * scale;
-    final minTx = math.min(0.0, _viewportSize.width - contentW) - _maxPanExtent * 0.3;
+    final minTx =
+        math.min(0.0, _viewportSize.width - contentW) - _maxPanExtent * 0.3;
     const maxTx = _maxPanExtent * 0.3;
     final targetTx = minTx + frac.clamp(0.0, 1.0) * (maxTx - minTx);
 
@@ -351,7 +576,8 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
     if (_viewportSize.height <= 0) return;
     final scale = _transformationController.value.getMaxScaleOnAxis();
     final contentH = _computeCanvasSize().height * scale;
-    final minTy = math.min(0.0, _viewportSize.height - contentH) - _maxPanExtent * 0.3;
+    final minTy =
+        math.min(0.0, _viewportSize.height - contentH) - _maxPanExtent * 0.3;
     const maxTy = _maxPanExtent * 0.3;
     final targetTy = minTy + frac.clamp(0.0, 1.0) * (maxTy - minTy);
 
@@ -394,6 +620,8 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
                         project: widget.project,
                         showSymbols: widget.showSymbols,
                         selectedCells: widget.selectedCells,
+                        shapePreviewCells: widget.shapePreviewCells,
+                        shapePreviewColor: widget.shapePreviewColor,
                         rowHeaderWidth: _rowHeaderWidth,
                         colHeaderHeight: _colHeaderHeight,
                         cellWidth: _cellWidth,
@@ -405,7 +633,6 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
                 ),
               ),
             ),
-            // Vodorovny posuvnik dole
             Positioned(
               left: 12,
               right: 28,
@@ -415,8 +642,10 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 4,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    thumbShape:
+                        const RoundSliderThumbShape(enabledThumbRadius: 7),
+                    overlayShape:
+                        const RoundSliderOverlayShape(overlayRadius: 12),
                   ),
                   child: Slider(
                     value: _horizontalScrollFraction,
@@ -425,7 +654,6 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
                 ),
               ),
             ),
-            // Svisly posuvnik vpravo
             Positioned(
               top: 12,
               bottom: 28,
@@ -437,8 +665,10 @@ class _PatternGridCanvasState extends State<PatternGridCanvas> {
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 4,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                      thumbShape:
+                          const RoundSliderThumbShape(enabledThumbRadius: 7),
+                      overlayShape:
+                          const RoundSliderOverlayShape(overlayRadius: 12),
                     ),
                     child: Slider(
                       value: 1.0 - _verticalScrollFraction,
@@ -459,6 +689,8 @@ class _PatternGridPainter extends CustomPainter {
   final PatternProject project;
   final bool showSymbols;
   final Set<(int, int)> selectedCells;
+  final Set<(int, int)> shapePreviewCells;
+  final Color shapePreviewColor;
   final double rowHeaderWidth;
   final double colHeaderHeight;
   final double cellWidth;
@@ -469,6 +701,8 @@ class _PatternGridPainter extends CustomPainter {
     required this.project,
     required this.showSymbols,
     required this.selectedCells,
+    required this.shapePreviewCells,
+    required this.shapePreviewColor,
     required this.rowHeaderWidth,
     required this.colHeaderHeight,
     required this.cellWidth,
@@ -508,7 +742,9 @@ class _PatternGridPainter extends CustomPainter {
         Paint()
           ..color = isDone
               ? const Color(0xFFD1FAE5)
-              : (isActiveCol ? const Color(0xFFFEF3C7) : const Color(0xFFF3F4F6)),
+              : (isActiveCol
+                  ? const Color(0xFFFEF3C7)
+                  : const Color(0xFFF3F4F6)),
       );
 
       final isMajor = (c + 1) % 10 == 0;
@@ -528,7 +764,8 @@ class _PatternGridPainter extends CustomPainter {
             style: TextStyle(
               color: isDone ? const Color(0xFF065F46) : Colors.black87,
               fontSize: math.min(11, cellWidth * 0.45),
-              fontWeight: (isMajor || isMid) ? FontWeight.bold : FontWeight.normal,
+              fontWeight:
+                  (isMajor || isMid) ? FontWeight.bold : FontWeight.normal,
               decoration: isDone ? TextDecoration.lineThrough : null,
             ),
           ),
@@ -556,7 +793,9 @@ class _PatternGridPainter extends CustomPainter {
         Paint()
           ..color = isRowDone
               ? const Color(0xFFD1FAE5)
-              : (isActiveRow ? const Color(0xFFFEF3C7) : const Color(0xFFF3F4F6)),
+              : (isActiveRow
+                  ? const Color(0xFFFEF3C7)
+                  : const Color(0xFFF3F4F6)),
       );
 
       final isRowMajor = (r + 1) % 10 == 0;
@@ -658,6 +897,20 @@ class _PatternGridPainter extends CustomPainter {
           );
         }
 
+        if (shapePreviewCells.contains((r, c))) {
+          canvas.drawRect(
+            rect,
+            Paint()..color = shapePreviewColor.withValues(alpha: 0.35),
+          );
+          canvas.drawRect(
+            rect.deflate(0.8),
+            Paint()
+              ..color = shapePreviewColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.8,
+          );
+        }
+
         if (isRowDone || isColDone) {
           canvas.drawRect(
             rect,
@@ -694,6 +947,8 @@ class _PatternGridPainter extends CustomPainter {
     return oldDelegate.project != project ||
         oldDelegate.showSymbols != showSymbols ||
         oldDelegate.selectedCells != selectedCells ||
+        oldDelegate.shapePreviewCells != shapePreviewCells ||
+        oldDelegate.shapePreviewColor != shapePreviewColor ||
         oldDelegate.cellWidth != cellWidth ||
         oldDelegate.cellHeight != cellHeight;
   }
