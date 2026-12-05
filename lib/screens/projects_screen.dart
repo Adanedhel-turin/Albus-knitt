@@ -63,6 +63,172 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return cleaned.isEmpty ? 'vzor' : cleaned;
   }
 
+  Future<void> _openHelpDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.help_outline),
+              SizedBox(width: 8),
+              Expanded(child: Text('Nápověda k aplikaci')),
+            ],
+          ),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Stručný přehled ikon a funkcí, abys měla vše hned po ruce.',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 14),
+                  const _HelpSectionHeader(title: 'Knihovna vzorů a zálohy'),
+                  const _HelpItemRow(
+                    icon: Icons.add,
+                    title: 'Nový vzor',
+                    description:
+                        'Založí prázdný vzor zadané šířky, výšky a techniky mřížky.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.file_download_outlined,
+                    title: 'Importovat zálohu (JSON)',
+                    description:
+                        'Načte uložené vzory ze souboru .json – u shodných vzorů si zvolíš, zda je přepsat nebo přidat jako kopie.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.file_upload_outlined,
+                    title: 'Exportovat zálohu / vzor (JSON)',
+                    description:
+                        'Uloží všechny vzory najednou (v horní liště) nebo jen jeden vybraný vzor (v menu u karty vzoru).',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.grid_view,
+                    title: 'Pattern a aktualizace podle vzoru',
+                    description:
+                        'Opakuje vzor do šířky i pod sebe (2×–6×). Pokud původní vzor upravíš, tlačítkem Aktualizovat (ikona synchronizace) pattern přepočítáš.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.more_vert,
+                    title: 'Další akce u vzoru',
+                    description:
+                        'Umožní vzor přejmenovat, vyexportovat do JSONu, vytvořit z něj pattern nebo ho smazat.',
+                  ),
+                  const SizedBox(height: 12),
+                  const _HelpSectionHeader(title: 'Nástroje na plátně v editoru'),
+                  const _HelpItemRow(
+                    icon: Icons.pan_tool,
+                    title: 'Posun',
+                    description:
+                        'Bezpečný posun mřížky prstem nebo myší bez nechtěného kreslení do políček.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.brush,
+                    title: 'Tužka a Guma (ikona gumy)',
+                    description:
+                        'Tužka kreslí aktivní barvou, guma maže políčka (nebo celý označený výběr, pokud nějaký existuje).',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.colorize,
+                    title: 'Kapátko',
+                    description:
+                        'Klepnutím na políčko v mřížce převezme jeho barvu a přepne zpět na tužku.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.auto_awesome,
+                    title: 'Kouzelná hůlka',
+                    description:
+                        'Označí všechna políčka stejné barvy ve vzoru. Výběr pak můžeš najednou přebarvit kbelíkem nebo smazat.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.format_color_fill,
+                    title: 'Kbelík',
+                    description:
+                        'Vyplní souvislou plochu stejné barvy – nebo přebarví všechna aktuálně označená políčka.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.pentagon_outlined,
+                    title: 'Obrysy tvarů',
+                    description:
+                        'Tažením po mřížce vykreslí obrys obdélníku, kruhu, elipsy, trojúhelníku nebo mnohoúhelníku (u mnohoúhelníku lze nastavit 3–12 stran).',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.bookmark,
+                    title: 'Záložka',
+                    description:
+                        'Uloží aktuální pozici řádku a sloupce, kde jsi při tvoření skončila (dalším klepnutím na stejné místo ji schováš).',
+                  ),
+                  const SizedBox(height: 12),
+                  const _HelpSectionHeader(title: 'Mřížka, barvy a symboly'),
+                  const _HelpItemRow(
+                    icon: Icons.grid_view,
+                    title: 'Technika mřížky',
+                    description:
+                        'Přepíná tvar buněk mezi čtverci (výšivka), obdélníky (pletení) a posunutými řadami (rokajl / peyote).',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.tune,
+                    title: 'Úprava mřížky a barev',
+                    description:
+                        'Umožní plátno oříznout/rozšířit nebo přepočítat jeho hrubost a změnit počet barev v paletě.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'Materiály a spotřeba',
+                    description:
+                        'Zobrazí přehled barev, kódů materiálů, poznámek a přesný počet i procentuální podíl políček.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.add_circle_outline,
+                    title: 'Přidání a úprava barvy v paletě',
+                    description:
+                        'Tlačítko + přidá novou barvu se symbolem; dlouhý stisk na barvě otevře její úpravu (včetně R/G/B posuvníků a náhledu) nebo smazání.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.abc,
+                    title: 'Symboly v buňkách',
+                    description:
+                        'Zapíná nebo vypíná zobrazení symbolů v buňkách – stejný stav se použije i při exportu do PDF.',
+                  ),
+                  const SizedBox(height: 12),
+                  const _HelpSectionHeader(title: 'Fotky, PDF, historie a řádky'),
+                  const _HelpItemRow(
+                    icon: Icons.photo_library,
+                    title: 'Převést fotku na vzor',
+                    description:
+                        'Otevře převodník obrázku do mřížky s nastavením rozměrů, techniky a počtu barev.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.picture_as_pdf,
+                    title: 'Export pracovního listu do PDF',
+                    description:
+                        'Vygeneruje přehledný pracovní list s mřížkou, číslováním řádků a sloupců a legendou spotřeby barev.',
+                  ),
+                  const _HelpItemRow(
+                    icon: Icons.undo,
+                    title: 'Zpět / Znovu a odškrtávání řad',
+                    description:
+                        'Šipky vlevo nahoře vrací nebo opakují kroky; klepnutím na čísla řádků či sloupců kolem mřížky si odškrtáváš hotové úseky.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Zavřít'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _exportProjects(List<PatternProject> list, {String? customName}) async {
     if (list.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -575,6 +741,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         title: const Text('Moje vzory'),
         actions: [
           IconButton(
+            tooltip: 'Nápověda',
+            icon: const Icon(Icons.help_outline),
+            onPressed: _openHelpDialog,
+          ),
+          IconButton(
             tooltip: 'Importovat zálohu (JSON)',
             icon: const Icon(Icons.file_download_outlined),
             onPressed: _importProjectsFromFile,
@@ -768,6 +939,80 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+class _HelpSectionHeader extends StatelessWidget {
+  final String title;
+
+  const _HelpSectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+class _HelpItemRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+
+  const _HelpItemRow({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5E7EB),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF6B7280), width: 0.9),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 16, color: const Color(0xFF1F2937)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
