@@ -1,6 +1,6 @@
 # Albus Knitt 
 
-Malá aplikace pro ruční práce – tvorbu a úpravu vzorů pro **vyšívání**, **pletení** i **rokajl**.
+Malá aplikace pro ruční práce – tvorbu a úpravu vzorů pro **vyšívání**, **pletení** i **rokajlové výšivky**.
 
 **Vyzkoušet online (GitHub Pages):** https://adanedhel-turin.github.io/Albus-knitt/
 
