@@ -1,7 +1,10 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../models/grid_type.dart';
 import '../models/palette_item.dart';
 import '../models/pattern_project.dart';
+import '../services/json_file_saver.dart';
 import '../services/project_storage_service.dart';
 import 'editor_screen.dart';
 
@@ -49,6 +52,135 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         return 'Pletení';
       case GridType.peyote:
         return 'Rokajl (peyote)';
+    }
+  }
+
+  String _safeFileStem(String input) {
+    final cleaned = input
+        .trim()
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'[^\w\-áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]'), '');
+    return cleaned.isEmpty ? 'vzor' : cleaned;
+  }
+
+  Future<void> _exportProjects(List<PatternProject> list, {String? customName}) async {
+    if (list.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Zatím tu nejsou žádné vzory k exportu.')),
+      );
+      return;
+    }
+
+    try {
+      final now = DateTime.now();
+      final dateTag =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final fileName = customName ?? 'albus_knitt_zaloha_$dateTag.json';
+      final jsonStr = _storage.exportProjectsToJsonString(list);
+
+      final savedInfo = await saveJsonText(
+        jsonContent: jsonStr,
+        fileName: fileName,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedInfo == null
+                ? 'Export zálohy dokončen.'
+                : 'Záloha uložena: $savedInfo',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export se nezdařil: $e')),
+      );
+    }
+  }
+
+  Future<void> _importProjectsFromFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) return;
+
+      final picked = result.files.first;
+      final bytes = picked.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vybraný soubor se nepodařilo přečíst.')),
+        );
+        return;
+      }
+
+      final rawJson = utf8.decode(bytes, allowMalformed: true);
+      final incoming = _storage.parseProjectsFromBackupJson(rawJson);
+
+      final existingIds = _projects.map((p) => p.id).toSet();
+      final duplicateCount =
+          incoming.where((p) => p.id.isNotEmpty && existingIds.contains(p.id)).length;
+
+      bool overwriteExisting = false;
+      if (duplicateCount > 0 && mounted) {
+        final choice = await showDialog<bool>(
+          context: context,
+          builder: (ctx) {
+            return AlertDialog(
+              title: const Text('Nalezeny existující vzory'),
+              content: Text(
+                'V souboru je ${incoming.length} vzorů, z toho $duplicateCount už v knihovně máš. '
+                'Chceš je aktualizovat (přepsat), nebo přidat jako nové kopie?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(null),
+                  child: const Text('Zrušit'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Přidat jako kopie'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('Aktualizovat existující'),
+                ),
+              ],
+            );
+          },
+        );
+
+        if (choice == null) return;
+        overwriteExisting = choice;
+      }
+
+      final outcome = await _storage.importProjects(
+        incoming,
+        overwriteExisting: overwriteExisting,
+      );
+
+      if (!mounted) return;
+      setState(() => _projects = outcome.projects);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import hotov: přidáno ${outcome.summary.addedCount}, aktualizováno ${outcome.summary.updatedCount}.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Import zálohy selhal: $e')),
+      );
     }
   }
 
@@ -441,6 +573,18 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Moje vzory'),
+        actions: [
+          IconButton(
+            tooltip: 'Importovat zálohu (JSON)',
+            icon: const Icon(Icons.file_upload_outlined),
+            onPressed: _importProjectsFromFile,
+          ),
+          IconButton(
+            tooltip: 'Exportovat všechny vzory (JSON)',
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: _projects.isEmpty ? null : () => _exportProjects(_projects),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createNewProjectDialog,
@@ -464,6 +608,12 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         onPressed: _createNewProjectDialog,
                         icon: const Icon(Icons.add),
                         label: const Text('Vytvořit první vzor'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _importProjectsFromFile,
+                        icon: const Icon(Icons.file_upload_outlined),
+                        label: const Text('Importovat ze zálohy (JSON)'),
                       ),
                     ],
                   ),
@@ -509,6 +659,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                         onSelected: (value) {
                                           if (value == 'rename') {
                                             _renameProjectDialog(proj);
+                                          } else if (value == 'export') {
+                                            _exportProjects(
+                                              [proj],
+                                              customName: '${_safeFileStem(proj.title)}.json',
+                                            );
                                           } else if (value == 'pattern') {
                                             _createPatternDialog(proj);
                                           } else if (value == 'refresh') {
@@ -525,6 +680,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                               contentPadding: EdgeInsets.zero,
                                               leading: Icon(Icons.edit_outlined),
                                               title: Text('Přejmenovat'),
+                                            ),
+                                          ),
+                                          const PopupMenuItem(
+                                            value: 'export',
+                                            child: ListTile(
+                                              dense: true,
+                                              contentPadding: EdgeInsets.zero,
+                                              leading: Icon(Icons.file_download_outlined),
+                                              title: Text('Exportovat vzor (JSON)'),
                                             ),
                                           ),
                                           if (!proj.isGeneratedPattern)
